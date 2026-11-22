@@ -62,6 +62,7 @@ export const RecursivePanel = memo(function RecursivePanel({
   const [curveData, setCurveData] = useState<CurveData | null>(null);
   const [gaugeConfig, setGaugeConfig] = useState<SimpleGaugeInfo | null>(null);
   const [portEditor, setPortEditor] = useState<PortEditorConfig | null>(null);
+  const [loadWhy, setLoadWhy] = useState<string>('');
   const [panelType, setPanelType] = useState<'loading' | 'dialog' | 'indicatorPanel' | 'readoutPanel' | 'table' | 'curve' | 'portEditor' | 'unknown'>('loading');
   const [reloadTick, setReloadTick] = useState(0);
   const valueSource = useDialogValueSource();
@@ -210,6 +211,8 @@ export const RecursivePanel = memo(function RecursivePanel({
                   .catch((err2) => {
                     if (cancelled) return;
                     console.warn(`[RecursivePanel] ⚠️ Panel '${name}' is not a curve. Error:`, err2);
+                    // HaniCore fork: keep the backend's reason ("No tune is loaded ...")
+                    setLoadWhy(/no tune|not connected|no values/i.test(String(err2)) ? String(err2) : '');
                     // Not a curve, try as portEditor
                     invoke<PortEditorConfig>('get_port_editor', { name })
                       .then((editor) => {
@@ -401,7 +404,7 @@ export const RecursivePanel = memo(function RecursivePanel({
   return (
     <div className="panel-load-error">
       <span className="panel-error-icon"><AlertTriangle size={16} /></span>
-      <span>Panel "{name}" could not be loaded</span>
+      <span>{loadWhy || `Panel "${name}" could not be loaded`}</span>
     </div>
   );
 });

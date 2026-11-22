@@ -130,7 +130,10 @@ export function organizeComponents(components: DialogComponent[]): DialogCompone
         currentRow.east.push(comp);
       }
     } else {
-      if (!currentRow) {
+      // HaniCore fork 2026-11-22: an unpositioned (Center/North/South) item
+      // AFTER a West/East one starts a new row - the row draws its
+      // unpositioned items first, so a South panel landed above the West one
+      if (!currentRow || currentRow.west.length > 0 || currentRow.east.length > 0) {
         currentRow = { west: [], east: [], unpositioned: [] };
         rows.push(currentRow);
       }
