@@ -1210,6 +1210,9 @@ const NEVER: [&str; 3] = ["cfgVersion", "uMagic", "uSchema"];
 fn label_equiv(old: &str) -> Option<&'static str> {
     match old {
         "Grounded" => Some("Active low (closed to ground = on)"),
+        // 2026-12-01: the trigger input switch in plain words
+        "Bench generator only" => Some("Off - inputs ignored (bench without sensors)"),
+        "Real crank and cam captures" => Some("On - read the crank and cam sensors"),
         "High" => Some("Active high (open = on)"),
         // 2026-11-26: rewordings that dropped the Grabbed correlation (value 1)
         // and the switch polarities on the first update across them; same
@@ -1310,6 +1313,26 @@ fn migrate(
             push("new_default", name);
             continue;
         };
+        // 2026-12-01: a 0/1 number field that became an On/Off choice keeps
+        // its raw value (me711_migrate_calibration.py, the same rule)
+        if s.kind == "scalar" && d.kind == "bits" && s.shape.is_empty()
+            && s.off + s.width <= src_page.len() && d.off + d.width <= page.len()
+        {
+            let (lo_d, hi_d) = d.bits.expect("bits");
+            let v = get_be(src_page, s.off, s.width, false);
+            let ok = v >= 0
+                && v < (1i64 << (hi_d - lo_d + 1))
+                && d.labels.as_ref().and_then(|l| l.get(v as usize)).map_or(false, |x| x != "INVALID");
+            if ok {
+                let mask = ((1i64 << (hi_d - lo_d + 1)) - 1) << lo_d;
+                let cur = get_be(&page, d.off, d.width, false);
+                put_be(&mut page, d.off, d.width, (cur & !mask) | (v << lo_d));
+                push("converted", format!("{name}: number -> choice"));
+            } else {
+                push("refused", format!("{name}: value {v} has no choice"));
+            }
+            continue;
+        }
         if s.kind != d.kind || s.shape != d.shape {
             push(
                 "refused",
