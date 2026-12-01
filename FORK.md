@@ -114,3 +114,4 @@ Connection → **K-line** → cable connected to **ECU K-line pin** (bench) or
 | 2026-11-30 | `components/tuner-ui/LampBadge.tsx` (+ .css, new), `MenuBar.tsx`, `TunerLayout.tsx`, `App.tsx` | CEL / EPC badges at the top right (celState bit 8 / bit 11, code count from dtcActiveN + dtcStoredN); a click opens hcDiagDtc |
 | 2026-11-30 | `components/tuner-ui/TabBar.tsx` (+ .css), `TunerLayout.tsx`, `App.tsx` | tab right-click menu: Close / Close other tabs / Close tabs to the right / Close all tabs (one state update, `onTabsClose`) |
 | 2026-12-01 | `crates/libretune-app/src-tauri/tauri.conf.json` | version `0.1.0-hanicore.11` (release with HaniCore v1.2; owner) |
+| 2026-12-01 | `components/curves/CurveEditor.tsx` | curve table numbers always readable: the graph (and the table under it) widens to 58 px + one cell per point sized for its longest number (owner: 18-point CLT curve read "143.") |

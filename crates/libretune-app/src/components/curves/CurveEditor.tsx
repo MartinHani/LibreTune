@@ -269,7 +269,17 @@ export default function CurveEditor({
   // rendered chart box (see the ResizeObserver above) — CSS decides the
   // available space (100%, capped 320-500px), this just matches it; 500 is
   // only a placeholder for the first render before the box is measured.
-  const chartWidth = embedded ? Math.round(measuredChartWidth ?? 500) : 500;
+  // Owner 2026-12-01: every number in the table under the graph must be
+  // readable. The table is as wide as the graph, so when its cells need more
+  // room than the graph has, the graph grows with it (label column 58 px +
+  // ~7 px per character of the longest number, 34 px minimum per cell).
+  const longest = Math.max(
+    0,
+    ...localXBins.map((v) => v.toFixed(xDigits).length),
+    ...localYBins.map((v) => v.toFixed(yDigits).length),
+  );
+  const tableMinWidth = 58 + Math.max(localXBins.length, localYBins.length) * Math.max(34, longest * 7 + 8);
+  const chartWidth = Math.max(embedded ? Math.round(measuredChartWidth ?? 500) : 500, tableMinWidth);
   const chartHeight = embedded ? 280 : 350;
   const padding = { top: 30, right: 20, bottom: 40, left: 50 };
 
@@ -864,7 +874,7 @@ Suggestion: {errorInfo.suggestion}
 
       <div className="curve-content">
         {/* Chart area */}
-        <div className="curve-chart-container" ref={chartContainerRef} onContextMenu={handleContextMenu}>
+        <div className="curve-chart-container" ref={chartContainerRef} style={{ minWidth: tableMinWidth }} onContextMenu={handleContextMenu}>
           <svg
             ref={svgRef}
             width={chartWidth}
