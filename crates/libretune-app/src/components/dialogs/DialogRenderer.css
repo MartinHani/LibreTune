@@ -1243,3 +1243,52 @@
   flex: 1 1 280px;
   min-width: 0;
 }
+/* owner 2026-12-01: the live values were not noticed (small grey labels, the
+   number far to the right) - a LIVE heading and one card per value: the name
+   above, a big number below */
+.dialog-view .dialog-live-footer {
+  border-top: 2px solid var(--accent-primary, #4a9eff);
+  align-items: flex-start;
+  gap: 4px 8px;
+}
+.dialog-view .dialog-live-footer::before {
+  content: 'LIVE';
+  flex: 0 0 100%;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--accent-primary, #4a9eff);
+}
+.dialog-view .dialog-live-footer .dialog-live-footer-item {
+  flex: 0 1 auto;
+}
+.dialog-view .dialog-live-footer .readout-panel {
+  display: flex !important;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dialog-view .dialog-live-footer .readout-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 140px;
+  padding: 6px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-primary);
+}
+.dialog-view .dialog-live-footer .readout-row:last-child {
+  border-bottom: 1px solid var(--border-color);
+}
+.dialog-view .dialog-live-footer .readout-row-label {
+  font-size: 11px;
+}
+.dialog-view .dialog-live-footer .readout-row-value {
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 20px;
+  font-weight: 700;
+  text-align: left;
+}

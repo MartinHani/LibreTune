@@ -116,3 +116,4 @@ Connection → **K-line** → cable connected to **ECU K-line pin** (bench) or
 | 2026-12-01 | `crates/libretune-app/src-tauri/tauri.conf.json` | version `0.1.0-hanicore.11` (release with HaniCore v1.2; owner) |
 | 2026-12-01 | `components/curves/CurveEditor.tsx` | curve table numbers always readable: the graph (and the table under it) widens to 58 px + one cell per point sized for its longest number (owner: 18-point CLT curve read "143.") |
 | 2026-12-01 | `components/tuner-ui/LampBadge.tsx` | CEL badge count = active codes, else the stored history (it added both: 4 active showed as 8) |
+| 2026-12-01 | `components/dialogs/DialogRenderer.css` | live footer: a LIVE heading and one card per value (name above, 20 px number) - the owner had not noticed the old grey rows |
