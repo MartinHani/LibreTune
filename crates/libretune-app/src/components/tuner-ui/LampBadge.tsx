@@ -16,7 +16,9 @@ export function LampBadge({ connected, onOpen }: { connected: boolean; onOpen: (
 
   const celOn = (cel & 256) !== 0;
   const epcOn = (cel & 2048) !== 0;
-  const codes = (active || 0) + (stored || 0);
+  // stored = confirmed since the last clear, which already holds the active
+  // ones (owner 2026-12-01: 4 active showed as CEL 8): active first, else history
+  const codes = (active || 0) > 0 ? active : (stored || 0);
   const title = codes > 0
     ? `${active || 0} active / ${stored || 0} stored trouble codes - click to open`
     : 'No trouble codes - click to open';
