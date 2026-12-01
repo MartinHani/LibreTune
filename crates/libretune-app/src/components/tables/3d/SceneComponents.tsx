@@ -3,9 +3,9 @@
  * These are react-three-fiber primitives only used by TableEditor3D.
  */
 
-import { useRef, useMemo, useState, useCallback } from 'react';
+import { useRef, useMemo, useState, useCallback, type ReactNode } from 'react';
 import { useFrame, ThreeEvent } from '@react-three/fiber';
-import { OrbitControls, Text, Html, PerspectiveCamera } from '@react-three/drei';
+import { OrbitControls, Html, PerspectiveCamera } from '@react-three/drei';
 import * as THREE from 'three';
 import { valueToHeatmapColor, HeatmapScheme } from '../../../utils/heatmapColors';
 
@@ -531,75 +531,41 @@ export function AxisLabels({
       {/* Grid floor */}
       <gridHelper args={[10, 10, '#444444', '#333333']} position={[5, 0, 5]} />
 
-      {/* --- X AXIS LABELS (Red/Horizontal) --- */}
-      {/* Front (Z=10 side) */}
-      <Text
-        position={[5, -0.8, 10.5]}
-        fontSize={0.4}
-        color="#ff8888"
-        anchorX="center"
-        rotation={[-Math.PI / 4, 0, 0]} 
-      >
-        {x_label || 'X'}
-      </Text>
-      {/* Back (Z=0 side) */}
-      <Text
-        position={[5, -0.5, -0.5]}
-        fontSize={0.4}
-        color="#ff8888"
-        anchorX="center"
-        rotation={[0, Math.PI, 0]} 
-      >
-        {x_label || 'X'}
-      </Text>
-
-      {/* --- Y AXIS LABELS (Green/Depth) --- */}
-      {/* Left (X=0 side) */}
-      <Text
-        position={[-0.5, -0.5, 5]}
-        fontSize={0.4}
-        color="#88ff88"
-        anchorX="center"
-        rotation={[0, -Math.PI / 2, 0]} 
-      >
-        {y_label || 'Y'}
-      </Text>
-      {/* Right (X=10 side) */}
-      <Text
-        position={[10.5, -0.5, 5]}
-        fontSize={0.4}
-        color="#88ff88"
-        anchorX="center"
-        rotation={[0, Math.PI / 2, 0]} 
-      >
-        {y_label || 'Y'}
-      </Text>
-      
-      {/* --- Z AXIS LABEL (Blue/Vertical) --- */}
-      <Text
-        position={[-0.8, 2.5, -0.8]}
-        fontSize={0.4}
-        color="#8888ff"
-        anchorX="center"
-        rotation={[0, 0, Math.PI / 2]}
-      >
-        {z_label || 'Z'}
-      </Text>
-      
-      {/* Axis value labels - Corners */}
-      <Text position={[-0.3, -0.3, -0.3]} fontSize={0.25} color="#888888">
+      {/* Axis labels as HTML overlays (HaniCore fork): the drei Text component fetches its
+          font from a CDN, the app's CSP blocks it, the scene suspends and the
+          whole 3D view stays empty. */}
+      <AxisLabel position={[5, -0.8, 10.5]} color="#ff8888">{x_label || 'X'}</AxisLabel>
+      <AxisLabel position={[-0.5, -0.5, 5]} color="#88ff88">{y_label || 'Y'}</AxisLabel>
+      <AxisLabel position={[-0.8, 2.5, -0.8]} color="#8888ff">{z_label || 'Z'}</AxisLabel>
+      <AxisLabel position={[-0.3, -0.3, -0.3]} color="#888888" small>
         {x_bins[0]?.toFixed(0)}/{yNear?.toFixed(0)}
-      </Text>
-      <Text position={[10.3, -0.3, -0.3]} fontSize={0.25} color="#888888">
+      </AxisLabel>
+      <AxisLabel position={[10.3, -0.3, -0.3]} color="#888888" small>
         {x_bins[x_bins.length - 1]?.toFixed(0)}
-      </Text>
-      <Text position={[-0.3, -0.3, 10.3]} fontSize={0.25} color="#888888">
+      </AxisLabel>
+      <AxisLabel position={[-0.3, -0.3, 10.3]} color="#888888" small>
         {yFar?.toFixed(0)}
-      </Text>
-      <Text position={[10.3, -0.3, 10.3]} fontSize={0.25} color="#888888">
+      </AxisLabel>
+      <AxisLabel position={[10.3, -0.3, 10.3]} color="#888888" small>
         {x_bins[x_bins.length - 1]?.toFixed(0)}/{yFar?.toFixed(0)}
-      </Text>
+      </AxisLabel>
     </>
+  );
+}
+
+/** A 3D-anchored label drawn as HTML (no font download, no worker). */
+function AxisLabel({ position, color, small, children }: {
+  position: [number, number, number];
+  color: string;
+  small?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <Html position={position} center style={{ pointerEvents: 'none' }}>
+      <div style={{ color, fontSize: small ? 11 : 13, whiteSpace: 'nowrap', userSelect: 'none' }}>
+        {children}
+      </div>
+    </Html>
   );
 }
 

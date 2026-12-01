@@ -45,6 +45,13 @@ interface TableGridProps {
    * Other tables must keep fixed rem sizing.
    */
   fitViewport?: boolean;
+  /** HaniCore fork: the inline edit the parent owns (typed digit or double-click) */
+  editCell?: { x: number; y: number; text: string; selectAll?: boolean } | null;
+  onEditText?: (text: string) => void;
+  onEditCommit?: (text: string) => void;
+  onEditCancel?: () => void;
+  /** Cell decimals from the INI digits (HaniCore fork); absent = width-based. */
+  digits?: number;
 }
 
 /** Clean axis/bin display — drop noisy decimals when values are whole. */
@@ -95,6 +102,11 @@ function TableGrid({
   compact = false,
   yAxisBottom = false,
   fitViewport = false,
+  digits,
+  editCell = null,
+  onEditText,
+  onEditCommit,
+  onEditCancel,
 }: TableGridProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -473,7 +485,7 @@ function TableGrid({
   const colPx = fitPx?.col ?? (compact ? 56 : 48);
   const xLabelStep = axisLabelStep(x_size, colPx);
   const showCellNumbers = colPx >= 26;
-  const cellDecimals = colPx < 34 ? 0 : 1;
+  const cellDecimals = digits ?? (colPx < 34 ? 0 : 1);
   const gridTemplateColumns = `${axisCol} repeat(${x_size}, ${dataCol})`;
   const gridStyle: CSSProperties = fitPx
     ? {
@@ -590,6 +602,7 @@ function TableGrid({
                 y <= Math.max(selectionRange.start[1], selectionRange.end[1]);
 
               const isEditingThisCell = editingCell?.[0] === x && editingCell?.[1] === y;
+              const isTypedEdit = !!editCell && editCell.x === x && editCell.y === y;
               
               return (
                 <div
@@ -606,7 +619,28 @@ function TableGrid({
                   onDoubleClick={() => onCellDoubleClick?.(x, y)}
                   onKeyDown={(e) => handleKeyDown(e.nativeEvent, x, y)}
                 >
-                  {isEditingThisCell ? (
+                  {isTypedEdit ? (
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={editCell!.text}
+                      className="cell-input"
+                      autoFocus
+                      onFocus={(e) => {
+                        const el = e.currentTarget;
+                        if (editCell!.selectAll) el.select();
+                        else el.setSelectionRange(el.value.length, el.value.length);
+                      }}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onChange={(e) => onEditText?.(e.target.value)}
+                      onKeyDown={(e) => {
+                        e.stopPropagation();
+                        if (e.key === 'Enter') { e.preventDefault(); onEditCommit?.(e.currentTarget.value); }
+                        else if (e.key === 'Escape') { e.preventDefault(); onEditCancel?.(); }
+                      }}
+                      onBlur={(e) => onEditCommit?.(e.currentTarget.value)}
+                    />
+                  ) : isEditingThisCell ? (
                     <input
                       type="number"
                       step="1"
@@ -629,7 +663,7 @@ function TableGrid({
                       title={value.toFixed(2)}
                     >
                       {(showCellNumbers || isSelected)
-                        ? value.toFixed(isSelected ? 1 : cellDecimals)
+                        ? value.toFixed(cellDecimals)
                         : ''}
                     </span>
                   )}

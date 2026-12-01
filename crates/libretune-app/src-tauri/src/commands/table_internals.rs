@@ -79,6 +79,9 @@ pub(crate) struct TableData {
     /// Present when the INI declares TunerStudio dynamically sized arrays.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub size_info: Option<TableSizeInfoDto>,
+    /// Decimal places of the cell values, from the map constant's INI digits
+    /// (HaniCore fork: the grid showed at most one, so lambda 1.00 read 1.0).
+    pub z_digits: u8,
 }
 
 #[derive(Serialize, Clone)]
@@ -241,6 +244,7 @@ pub(crate) async fn get_table_data_internal(
     drop(def_guard);
 
     // Read from tune file (offline mode)
+    let z_digits = z_const.digits;
     let tune_guard = state.current_tune.lock().await;
 
     let x_bins_full = read_const_values(&x_const, tune_guard.as_ref(), endianness)?;
@@ -344,6 +348,7 @@ pub(crate) async fn get_table_data_internal(
         x_output_channel,
         y_output_channel,
         size_info,
+        z_digits,
     })
 }
 

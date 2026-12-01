@@ -19,6 +19,8 @@ interface TabBarProps {
   onTabClose: (tabId: string) => void;
   onTabReorder?: (tabs: Tab[]) => void;
   onTabPopout?: (tabId: string) => void;
+  /** HaniCore fork: close several tabs in one state update */
+  onTabsClose?: (tabIds: string[]) => void;
 }
 
 export function TabBar({
@@ -28,7 +30,34 @@ export function TabBar({
   onTabClose,
   onTabReorder,
   onTabPopout,
+  onTabsClose,
 }: TabBarProps) {
+  // HaniCore fork (owner 2026-11-30): Chrome-like tab menu
+  const [tabMenu, setTabMenu] = useState<{ x: number; y: number; tabId: string } | null>(null);
+  useEffect(() => {
+    if (!tabMenu) return;
+    const close = () => setTabMenu(null);
+    window.addEventListener('mousedown', close);
+    window.addEventListener('blur', close);
+    return () => { window.removeEventListener('mousedown', close); window.removeEventListener('blur', close); };
+  }, [tabMenu]);
+  const closeMany = (ids: string[]) => {
+    const closable = ids.filter((id) => tabs.find((t) => t.id === id)?.closable !== false);
+    if (closable.length === 0) return;
+    if (onTabsClose) onTabsClose(closable);
+    else closable.forEach((id) => onTabClose(id));
+  };
+  const menuAction = (what: 'this' | 'others' | 'right' | 'all') => {
+    if (!tabMenu) return;
+    const idx = tabs.findIndex((t) => t.id === tabMenu.tabId);
+    const ids = what === 'this' ? [tabMenu.tabId]
+      : what === 'others' ? tabs.filter((t) => t.id !== tabMenu.tabId).map((t) => t.id)
+      : what === 'right' ? tabs.slice(idx + 1).map((t) => t.id)
+      : tabs.map((t) => t.id);
+    setTabMenu(null);
+    closeMany(ids);
+  };
+
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
   const [overflowOpen, setOverflowOpen] = useState(false);
@@ -135,6 +164,20 @@ export function TabBar({
 
   return (
     <div className="tabbar" ref={tabsRef}>
+      {tabMenu && (
+        <div
+          className="tab-context-menu"
+          style={{ left: tabMenu.x, top: tabMenu.y }}
+          onMouseDown={(e) => e.stopPropagation()}
+          role="menu"
+        >
+          <button type="button" role="menuitem" onClick={() => menuAction('this')}>Close</button>
+          <button type="button" role="menuitem" onClick={() => menuAction('others')}>Close other tabs</button>
+          <button type="button" role="menuitem" onClick={() => menuAction('right')}>Close tabs to the right</button>
+          <div className="tab-context-sep" />
+          <button type="button" role="menuitem" onClick={() => menuAction('all')}>Close all tabs</button>
+        </div>
+      )}
       <div className="tabbar-tabs">
         {tabs.map((tab) => (
           <div
@@ -147,6 +190,7 @@ export function TabBar({
             onClick={() => onTabSelect(tab.id)}
             onMouseDown={(e) => handleMiddleClick(e, tab)}
             onDoubleClick={(e) => handleDoubleClick(e, tab.id)}
+            onContextMenu={(e) => { e.preventDefault(); setTabMenu({ x: e.clientX, y: e.clientY, tabId: tab.id }); }}
             onDragStart={(e) => handleDragStart(e, tab.id)}
             onDragOver={(e) => handleDragOver(e, tab.id)}
             onDragLeave={handleDragLeave}

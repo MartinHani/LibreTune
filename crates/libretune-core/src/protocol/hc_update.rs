@@ -1211,6 +1211,14 @@ fn label_equiv(old: &str) -> Option<&'static str> {
     match old {
         "Grounded" => Some("Active low (closed to ground = on)"),
         "High" => Some("Active high (open = on)"),
+        // 2026-11-26: rewordings that dropped the Grabbed correlation (value 1)
+        // and the switch polarities on the first update across them; same
+        // bit, same meaning (tools/calibration/me711_migrate_calibration.py)
+        "Same after calibration - use with Grab (min = closed)" => {
+            Some("Same after calibration - use with Grab (min is closed)")
+        }
+        "Active low (closed to ground = on)" => Some("Switched to ground (cam inputs 86/87)"),
+        "Active high (open = on)" => Some("Switched to +12 V (inputs 38-76)"),
         _ => None,
     }
 }

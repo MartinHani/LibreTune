@@ -6,7 +6,7 @@
  * Wrapped in React.memo with custom comparator for performance optimization.
  */
 
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { TsGaugeConfig, TsColor } from '../dashboards/dashTypes';
 import {
   getEmbeddedImage as getCachedEmbeddedImage,
@@ -37,7 +37,19 @@ interface TsGaugeProps {
 /**
  * Internal TsGauge component - wrapped in React.memo below
  */
-function TsGaugeInner({ config, value, embeddedImages, legacyMode = false, overrideStore = false, isConnected = false }: TsGaugeProps) {
+/** HaniCore fork (owner 2026-11-30): lambda and AFR always show at least two
+ * decimals and the battery one, whatever digits a dashboard (built-in
+ * template or a saved one) carries. */
+function hcMinDigits(c: TsGaugeConfig): TsGaugeConfig {
+  const id = `${c.output_channel ?? ''} ${c.title ?? ''} ${c.units ?? ''}`;
+  let min = 0;
+  if (/lambda|\blam\b|afr|λ|:1/i.test(id)) min = 2;
+  else if (/batt|vbat/i.test(id)) min = 1;
+  return (c.value_digits ?? 0) >= min ? c : { ...c, value_digits: min };
+}
+
+function TsGaugeInner({ config: rawConfig, value, embeddedImages, legacyMode = false, overrideStore = false, isConnected = false }: TsGaugeProps) {
+  const config = useMemo(() => hcMinDigits(rawConfig), [rawConfig]);
   const [fontsReady, setFontsReady] = useState(false);
   const [imagesReady, setImagesReady] = useState(false);
   // Transient-spike flash state, written per-frame by useGaugeRenderer and

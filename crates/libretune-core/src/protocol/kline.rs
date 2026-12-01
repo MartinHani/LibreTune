@@ -313,7 +313,8 @@ impl<W: KWire> Inner<W> {
         std::thread::sleep(W5.min(self.five_baud_bit * 2));
         self.five_baud(0x01).map_err(|e| e.to_string())?;
         let sync = self.read_raw(3, Duration::from_millis(400));
-        if sync != [0x55, 0xEF, 0x8F] {
+        // EF 8F: a KWP-only ECU; 01 8A: the ECU's AUTO setting (it follows our 0x70 as KWP2000)
+        if sync != [0x55, 0xEF, 0x8F] && sync != [0x55, 0x01, 0x8A] {
             return Err(format!("no 5-baud sync ({:02X?})", sync));
         }
         std::thread::sleep(Duration::from_millis(25)); // W4: 25..50 ms, a Windows sleep runs long

@@ -674,13 +674,27 @@ pub async fn start_realtime_stream(
         // resolves the identifier to 0.0 by design, so lambda becomes afr/0.
         // Refreshed on the same cadence as the string context, and for the same
         // reason - the tune can change mid-session but not per tick.
+        // HaniCore fork (2026-11-30): every scalar constant from the page
+        // cache first (a project tune file may hold only the constants that
+        // were edited - requiredFuel's cylinders/displacement read 0), then
+        // the tune file's own values on top.
         let mut numeric_ctx = {
             let def = app_state.definition.lock().await;
+            let cache = app_state.tune_cache.lock().await;
             let tune = app_state.current_tune.lock().await;
-            crate::commands::string_context::numeric_context_from_tune_def(
+            let mut ctx = match def.as_ref() {
+                Some(d) => crate::commands::constant_values::collect_scalar_constant_values(
+                    d,
+                    tune.as_ref(),
+                    cache.as_ref(),
+                ),
+                None => HashMap::new(),
+            };
+            ctx.extend(crate::commands::string_context::numeric_context_from_tune_def(
                 tune.as_ref(),
                 def.as_ref(),
-            )
+            ));
+            ctx
         };
 
         // Cache app settings once — load_settings() reads from disk and must not run every tick.
@@ -743,11 +757,21 @@ pub async fn start_realtime_stream(
                 .await;
                 numeric_ctx = {
                     let def = app_state.definition.lock().await;
+                    let cache = app_state.tune_cache.lock().await;
                     let tune = app_state.current_tune.lock().await;
-                    crate::commands::string_context::numeric_context_from_tune_def(
+                    let mut ctx = match def.as_ref() {
+                        Some(d) => crate::commands::constant_values::collect_scalar_constant_values(
+                            d,
+                            tune.as_ref(),
+                            cache.as_ref(),
+                        ),
+                        None => HashMap::new(),
+                    };
+                    ctx.extend(crate::commands::string_context::numeric_context_from_tune_def(
                         tune.as_ref(),
                         def.as_ref(),
-                    )
+                    ));
+                    ctx
                 };
             }
 

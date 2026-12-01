@@ -1,0 +1,58 @@
+/* HaniCore fork (owner 2026-11-30): warning lamps at the top right */
+.lamp-badges {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 0 6px;
+}
+
+.lamp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 12px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.35);
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.lamp-badge:hover {
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+.lamp-badge.lamp-codes {
+  color: #ff6b6b;
+  border-color: #ff6b6b;
+}
+
+.lamp-cel.lamp-on {
+  background: #e02020;
+  border-color: #ff5050;
+  color: #fff;
+  box-shadow: 0 0 10px rgba(255, 40, 40, 0.7);
+}
+
+.lamp-epc.lamp-on {
+  background: #f0a000;
+  border-color: #ffc040;
+  color: #111;
+  box-shadow: 0 0 10px rgba(255, 170, 0, 0.7);
+}
+
+.lamp-count {
+  display: inline-block;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.35);
+  color: inherit;
+  font-size: 11px;
+  text-align: center;
+}

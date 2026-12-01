@@ -52,7 +52,7 @@ export default function TableEditor3D({
   heatmapScheme = 'tunerstudio'
 }: TableEditor3DProps) {
   const [wireframe, setWireframe] = useState(false);
-  const [showCells, setShowCells] = useState(false);
+  const [showCells, setShowCells] = useState(true); // HaniCore fork: cells shown by default (owner 2026-11-30)
   const [fullscreen, setFullscreen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const yAxisBottom = useTableYAxisBottom();

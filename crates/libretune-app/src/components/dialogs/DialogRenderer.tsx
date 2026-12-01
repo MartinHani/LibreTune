@@ -8,6 +8,7 @@ import {
   type FieldInfo,
 } from './types';
 import { DialogComponentsLayout } from './DialogComponentsLayout';
+import { LiveFooterContext } from './LiveFooter';
 
 export interface DialogRendererProps {
   definition: DialogDefinition;
@@ -87,6 +88,8 @@ export default function DialogRenderer({ definition, onBack, openTable, context,
     return () => clearTimeout(timer);
   }, [highlightTerm, definition.name]);
   
+  const [liveFooterEl, setLiveFooterEl] = useState<HTMLDivElement | null>(null);
+
   const handleFieldFocus = (info: FieldInfo) => {
     setSelectedField(info);
   };
@@ -124,6 +127,7 @@ export default function DialogRenderer({ definition, onBack, openTable, context,
         )}
       </div>
 
+      <LiveFooterContext.Provider value={liveFooterEl}>
       <div className="glass-card dialog-container" ref={containerRef}>
         <DialogComponentsLayout
           dialogName={definition.name}
@@ -137,6 +141,9 @@ export default function DialogRenderer({ definition, onBack, openTable, context,
           layoutHint={definition.layout_hint}
         />
       </div>
+      </LiveFooterContext.Provider>
+      {/* HaniCore fork: the window's live values, always in view */}
+      <div className="dialog-live-footer" ref={setLiveFooterEl} />
       
       <div className="dialog-description-panel">
         {selectedField ? (

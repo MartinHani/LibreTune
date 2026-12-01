@@ -10,6 +10,10 @@ import './TunerLayout.css';
 export interface TunerLayoutProps {
   // Menu configuration
   menuItems: MenuItem[];
+  /** HaniCore fork: close several tabs at once (tab right-click menu) */
+  onTabsClose?: (tabIds: string[]) => void;
+  /** HaniCore fork: right end of the menu bar (warning-lamp badges) */
+  menuRightSlot?: React.ReactNode;
   
   // Toolbar configuration
   toolbarItems: ToolbarItem[];
@@ -109,6 +113,8 @@ export interface StatusItem {
 
 export function TunerLayout({
   menuItems,
+  onTabsClose,
+  menuRightSlot,
   toolbarItems,
   tabs,
   activeTabId,
@@ -150,7 +156,7 @@ export function TunerLayout({
   return (
     <div className="tuner-layout">
       {/* Menu Bar */}
-      <MenuBar items={menuItems} />
+      <MenuBar items={menuItems} rightSlot={menuRightSlot} />
       
       {/* Toolbar */}
       <Toolbar items={toolbarItems} />
@@ -180,6 +186,7 @@ export function TunerLayout({
             onTabClose={onTabClose}
             onTabReorder={onTabReorder}
             onTabPopout={onTabPopout}
+            onTabsClose={onTabsClose}
           />
           
           {/* Tab content */}

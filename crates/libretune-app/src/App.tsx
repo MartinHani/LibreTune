@@ -1,5 +1,6 @@
 // Modified 2026-10-30/31, 2026-11-02 in the HaniCore K-line fork of LibreTune (see FORK.md).
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { LampBadge } from "./components/tuner-ui/LampBadge"; // HaniCore fork
 import { useTranslation } from "react-i18next";
 import { AlertTriangle } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
@@ -1550,6 +1551,26 @@ function AppContent() {
     [tabs, tabContents, activeTabId]
   );
 
+  // HaniCore fork: the tab menu closes several tabs in ONE update (closing
+  // them one by one through handleTabClose would reuse a stale tab list).
+  const handleTabsClose = useCallback(
+    (tabIds: string[]) => {
+      const gone = new Set(
+        tabIds.filter((id) => tabs.find((t) => t.id === id)?.closable !== false),
+      );
+      if (gone.size === 0) return;
+      const newTabs = tabs.filter((t) => !gone.has(t.id));
+      const newContents = { ...tabContents };
+      gone.forEach((id) => delete newContents[id]);
+      setTabs(newTabs);
+      setTabContents(newContents);
+      if (activeTabId && gone.has(activeTabId)) {
+        setActiveTabId(newTabs[newTabs.length - 1]?.id || "dashboard");
+      }
+    },
+    [tabs, tabContents, activeTabId]
+  );
+
   const handleTabReorder = useCallback((newTabs: Tab[]) => {
     setTabs(newTabs);
   }, []);
@@ -1765,11 +1786,18 @@ function AppContent() {
       )}
       <TunerLayout
         menuItems={menuItems}
+        menuRightSlot={
+          <LampBadge
+            connected={status.state === "Connected"}
+            onOpen={() => { void openTarget("hcDiagDtc", "Trouble codes (DTC)"); }}
+          />
+        }
         toolbarItems={toolbarItems}
         tabs={tabs}
         activeTabId={activeTabId}
         onTabSelect={handleTabSelect}
         onTabClose={handleTabClose}
+        onTabsClose={handleTabsClose}
         onTabReorder={handleTabReorder}
         onTabPopout={handleTabPopout}
         sidebarItems={sidebarItems}

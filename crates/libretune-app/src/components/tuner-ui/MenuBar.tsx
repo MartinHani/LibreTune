@@ -1,13 +1,15 @@
-import { useState, useRef, useEffect, useCallback, CSSProperties, KeyboardEvent } from 'react';
+import { useState, useRef, useEffect, useCallback, CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { MenuItem } from './TunerLayout';
 import './MenuBar.css';
 
 interface MenuBarProps {
   items: MenuItem[];
+  /** HaniCore fork: right-aligned content (the warning-lamp badges) */
+  rightSlot?: ReactNode;
 }
 
-export function MenuBar({ items }: MenuBarProps) {
+export function MenuBar({ items, rightSlot }: MenuBarProps) {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [focusedIndex, setFocusedIndex] = useState(-1);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -221,6 +223,7 @@ export function MenuBar({ items }: MenuBarProps) {
           horizontally (menubar-items { overflow-x: auto }), and this button
           lists every menu regardless of scroll position — same pattern as
           the tab bar's "▾ More tabs" menu. */}
+      {rightSlot}
       <div className="menubar-more-wrap" ref={moreWrapRef}>
         <button
           className={`menubar-more ${moreOpen ? 'menubar-item-open' : ''}`}

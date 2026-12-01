@@ -82,6 +82,24 @@ async fn apply_focus(state: &AppState) -> usize {
         for n in &channels {
             collect(n, &def.output_channels, 0, &mut seen, &mut spans);
         }
+        // The [EventTriggers] page-refresh channels are ALWAYS in the focus
+        // (2026-11-27, HaniCore 018DC car: after a pedal Grab the new
+        // endpoints never showed). The ECU raises the flag for about one
+        // second; outside the focus a channel is read one slice per poll, a
+        // pass over the block takes seconds, and the refresh was missed.
+        for (_page, expr) in &def.page_refresh_triggers {
+            let mut word = String::new();
+            for ch in expr.chars().chain(std::iter::once(' ')) {
+                if ch.is_ascii_alphanumeric() || ch == '_' {
+                    word.push(ch);
+                } else if !word.is_empty() {
+                    if !word.chars().next().unwrap().is_ascii_digit() {
+                        collect(&word, &def.output_channels, 0, &mut seen, &mut spans);
+                    }
+                    word.clear();
+                }
+            }
+        }
     }
     spans.sort();
     let mut merged: Vec<(usize, usize)> = Vec::new();

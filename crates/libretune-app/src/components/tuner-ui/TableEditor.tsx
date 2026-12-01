@@ -903,24 +903,42 @@ export function TableEditor({
 
   // Handle cell double-click for editing
   const handleCellDoubleClick = useCallback((row: number, col: number) => {
+    typedStartRef.current = false;
     setEditingCell({ row, col });
     setEditValue(String(data.zValues[row][col]));
   }, [data.zValues]);
 
+  // HaniCore fork (owner 2026-11-30, TunerStudio behaviour): a digit typed on
+  // a selected cell starts the edit with that digit; Enter writes the value to
+  // every selected cell.
+  const typedStartRef = useRef(false);
+  const startTypedEdit = useCallback((row: number, col: number, key: string) => {
+    typedStartRef.current = true;
+    setEditingCell({ row, col });
+    setEditValue(key);
+  }, []);
+
   // Handle edit completion
   const finishEdit = useCallback((save: boolean) => {
     if (editingCell && save) {
-      const value = parseFloat(editValue);
+      const value = parseFloat(editValue.replace(',', '.'));
       if (!isNaN(value)) {
-        pushHistory();
-        const newZValues = data.zValues.map((row) => [...row]);
-        newZValues[editingCell.row][editingCell.col] = Number(value.toFixed(data.precision ?? 2));
-        persistChange({ ...data, zValues: newZValues });
+        const rounded = Number(value.toFixed(data.precision ?? 2));
+        const cells = getSelectedCells();
+        const inSelection = cells.some((c) => c.row === editingCell.row && c.col === editingCell.col);
+        if (cells.length > 1 && inSelection) {
+          setEqual(rounded);              // the whole selection (HaniCore fork)
+        } else {
+          pushHistory();
+          const newZValues = data.zValues.map((row) => [...row]);
+          newZValues[editingCell.row][editingCell.col] = rounded;
+          persistChange({ ...data, zValues: newZValues });
+        }
       }
     }
     setEditingCell(null);
     setEditValue('');
-  }, [editingCell, editValue, data, persistChange, pushHistory]);
+  }, [editingCell, editValue, data, persistChange, pushHistory, getSelectedCells, setEqual]);
 
   // Keyboard navigation
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
@@ -937,6 +955,12 @@ export function TableEditor({
     if (!selection) return;
 
     const { row, col } = selection.end;
+    if (/^[0-9]$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      startTypedEdit(row, col, e.key);
+      return;
+    }
     const multiplier = e.ctrlKey ? 5 : 1;
     const delta = e.shiftKey ? 1 : 0.1;
 
@@ -1089,14 +1113,20 @@ export function TableEditor({
     adjustValues, openAdjust, interpolate, interpolateHorizontal, interpolateVertical,
     smooth, copySelection, pasteSelection, selectAll, resetToOriginal, floodFill,
     undo, redo, handleCellDoubleClick, followMode, setFollowMode, yAxisBottom,
-    adjustDialog.show,
+    adjustDialog.show, startTypedEdit,
   ]);
 
   // Focus input when editing
   useEffect(() => {
     if (editingCell && inputRef.current) {
       inputRef.current.focus();
-      inputRef.current.select();
+      if (typedStartRef.current) {
+        // keep the typed digit, caret after it
+        const n = inputRef.current.value.length;
+        inputRef.current.setSelectionRange(n, n);
+      } else {
+        inputRef.current.select();
+      }
     }
   }, [editingCell]);
 

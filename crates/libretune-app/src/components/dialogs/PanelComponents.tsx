@@ -27,6 +27,7 @@ import {
 import { Indicator } from './fields/Indicator';
 import { IndicatorPanelRenderer } from './fields/IndicatorPanelRenderer';
 import { ReadoutPanelRenderer } from './fields/ReadoutPanelRenderer';
+import { InLiveFooter } from './LiveFooter';
 import { DialogGaugeStack } from './fields/DialogGauge';
 import { CommandButton } from './fields/CommandButton';
 import DialogField from './fields/DialogField';
@@ -274,6 +275,7 @@ export const RecursivePanel = memo(function RecursivePanel({
         z_values={tableData.z_values}
         x_output_channel={tableData.x_output_channel}
         y_output_channel={tableData.y_output_channel}
+        z_digits={tableData.z_digits}
         embedded={true}
         onOpenInTab={() => openTable(name)}
         onValuesChange={() => {
@@ -334,7 +336,7 @@ export const RecursivePanel = memo(function RecursivePanel({
 
   // Render as readoutPanel (live numeric gauges)
   if (panelType === 'readoutPanel' && readoutPanel) {
-    return <ReadoutPanelRenderer panel={readoutPanel} />;
+    return <InLiveFooter><ReadoutPanelRenderer panel={readoutPanel} /></InLiveFooter>;
   }
 
   // Render as dialog

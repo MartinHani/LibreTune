@@ -1223,3 +1223,23 @@
   width: 100%;
   max-width: none;
 }
+
+/* HaniCore fork (owner 2026-11-30): live values pinned to the bottom edge */
+.dialog-view .dialog-live-footer {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding: 6px 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--bg-secondary, rgba(20, 20, 24, 0.98));
+  max-height: 35%;
+  overflow-y: auto;
+}
+.dialog-view .dialog-live-footer:empty {
+  display: none;
+}
+.dialog-view .dialog-live-footer-item {
+  flex: 1 1 280px;
+  min-width: 0;
+}

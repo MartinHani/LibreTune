@@ -321,7 +321,12 @@ const RealtimeChannelCell = React.memo(function RealtimeChannelCell({
   const value = useChannelValue(channel);
   const label = info?.label || channel;
   const unit = info?.units || undefined;
-  const formatted = Math.abs(value) >= 100 ? value.toFixed(0) : value.toFixed(1);
+  // HaniCore: lambda and AFR always with two decimals (owner, 2026-11-28;
+  // battery 0.1 V is enough, 2026-11-30); everything else as before.
+  const twoDecimals = /lambda|afr/i.test(channel)
+    || /lambda|afr/i.test(label) || unit === 'AFR';
+  const formatted = twoDecimals ? value.toFixed(2)
+    : Math.abs(value) >= 100 ? value.toFixed(0) : value.toFixed(1);
 
   return (
     <div className="statusbar-cell">

@@ -12,7 +12,8 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen, emit, UnlistenFn } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { ThemeProvider } from './themes';
-import { TableEditor, TableData as TunerTableData, AutoTune, DataLogView } from './components/tuner-ui';
+import { TableEditor, TableData as TunerTableData, AutoTune, DataLogView, StatusBar } from './components/tuner-ui';
+import type { ChannelInfoForStatusBar } from './components/tuner-ui';
 import CurveEditor, { CurveData, SimpleGaugeInfo } from './components/curves/CurveEditor';
 import TsDashboard from './components/dashboards/TsDashboard';
 import DialogRenderer, { DialogDefinition as RendererDialogDef } from './components/dialogs/DialogRenderer';
@@ -64,6 +65,18 @@ export default function PopOutWindow() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isConnected, setIsConnected] = useState(false);
+  // HaniCore fork (owner 2026-11-30): the main window's live-value bar
+  // (rpm, TPS, pulse width, duty, lambda, coolant) in every window.
+  const [liveChannels, setLiveChannels] = useState<string[]>([]);
+  const [liveInfo, setLiveInfo] = useState<Record<string, ChannelInfoForStatusBar>>({});
+  useEffect(() => {
+    invoke<string[]>('get_status_bar_defaults').then(setLiveChannels).catch(() => {});
+    invoke<ChannelInfoForStatusBar[]>('get_available_channels').then((chs) => {
+      const m: Record<string, ChannelInfoForStatusBar> = {};
+      chs.forEach((c) => { m[c.name] = c; });
+      setLiveInfo(m);
+    }).catch(() => {});
+  }, []);
 
   // Dashboard render settings (refresh-rate cap, right-aligned values) apply
   // to gauges in pop-out windows too (issue #82).
@@ -472,6 +485,7 @@ export default function PopOutWindow() {
         <div className="popout-content">
           {renderContent()}
         </div>
+        <StatusBar items={[]} connected={isConnected} realtimeChannels={liveChannels} channelInfoMap={liveInfo} />
       </div>
     </ThemeProvider>
   );

@@ -440,6 +440,7 @@ fn table_data_from_tune(
             .unwrap_or_else(|| table.y_bins.clone().unwrap_or_default()),
         x_output_channel: table.x_output_channel.clone(),
         y_output_channel: table.y_output_channel.clone(),
+        z_digits: z_const.digits,
         size_info: None,
     })
 }

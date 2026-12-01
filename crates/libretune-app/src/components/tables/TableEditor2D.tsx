@@ -65,6 +65,8 @@ interface TableEditor2DProps {
   x_output_channel?: string | null;
   /** Output channel name for Y-axis (used for live cursor) */
   y_output_channel?: string | null;
+  /** Cell decimals from the INI digits (HaniCore fork) */
+  z_digits?: number;
   /** Callback when back button is clicked (optional for embedded mode) */
   onBack?: () => void;
   /** Compact mode for embedding in dialogs */
@@ -133,6 +135,7 @@ export default function TableEditor2D({
   z_values,
   x_output_channel,
   y_output_channel,
+  z_digits,
   onBack,
   embedded = false,
   onOpenInTab,
@@ -519,6 +522,16 @@ export default function TableEditor2D({
       }
       if (adjustDialog.show) return;
 
+      // HaniCore fork (owner 2026-11-30): a digit typed on a selected cell
+      // starts an inline edit with it, as in TunerStudio.
+      if (/^[0-9]$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey
+          && selectionRange && !readOnly) {
+        e.preventDefault();
+        const [ex, ey] = selectionRange.end;
+        setTypedEdit({ x: ex, y: ey, text: e.key });
+        return;
+      }
+
       const isCtrl = e.ctrlKey || e.metaKey;
       const isShift = e.shiftKey;
       // handleIncrease/handleDecrease take a fraction, not a multiplier.
@@ -697,7 +710,7 @@ export default function TableEditor2D({
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [selectionRange, followMode, activeCell, localZValues, yAxisBottom, adjustDialog.show]);
+  }, [selectionRange, followMode, activeCell, localZValues, yAxisBottom, adjustDialog.show, readOnly]);
 
   // Arrow key navigation helper
   const handleArrowNavigation = (key: string, extendSelection: boolean) => {
@@ -843,14 +856,15 @@ export default function TableEditor2D({
     });
   }, [table_name, title, selectionRange, x_axis_name, y_axis_name]);
 
-  const handleSetEqual = async () => {
+  const handleSetEqual = async (typedValue?: number) => {
     const values = selectedCellsCoords.map(([x, y]) => {
       return { x, y, value: localZValues[y][x] };
     });
 
     if (values.length === 0) return;
 
-    const avgValue = values.reduce((sum, v) => sum + v.value, 0) / values.length;
+    // a typed value (HaniCore fork), else the selection's average
+    const avgValue = typedValue ?? values.reduce((sum, v) => sum + v.value, 0) / values.length;
 
     const previousValues = localZValues.map((row) => [...row]);
 
@@ -1123,14 +1137,28 @@ export default function TableEditor2D({
     handleCellChange(cellEditDialog.col, cellEditDialog.row, value, { operation: 'Cell edit' });
   };
 
+  // HaniCore fork (owner 2026-11-30): double-click edits inline, like
+  // TunerStudio, instead of opening a dialog; typed digits do the same.
+  const [typedEdit, setTypedEdit] = useState<{ x: number; y: number; text: string; selectAll?: boolean } | null>(null);
   const handleCellDoubleClick = useCallback((x: number, y: number) => {
-    setCellEditDialog({
-      show: true,
-      row: y,
-      col: x,
-      value: localZValues[y][x],
-    });
-  }, [localZValues]);
+    if (readOnly) return;
+    const v = localZValues[y][x];
+    setTypedEdit({ x, y, text: z_digits != null ? v.toFixed(z_digits) : String(v), selectAll: true });
+  }, [localZValues, readOnly, z_digits]);
+  const commitTypedEdit = (text: string) => {
+    const edit = typedEdit;
+    setTypedEdit(null);
+    if (!edit) return;
+    const parsed = parseFloat(text.replace(',', '.'));
+    if (isNaN(parsed)) return;
+    const value = z_digits != null ? Number(parsed.toFixed(z_digits)) : parsed;
+    const inSelection = selectedCellsCoords.some(([sx, sy]) => sx === edit.x && sy === edit.y);
+    if (selectedCellsCoords.length > 1 && inSelection) {
+      handleSetEqual(value);
+    } else {
+      handleCellChange(edit.x, edit.y, value, { operation: 'Cell edit' });
+    }
+  };
 
   const handleCopy = async () => {
     if (!selectionRange) return;
@@ -1553,6 +1581,7 @@ export default function TableEditor2D({
         }}
       >
         <TableGrid
+          digits={z_digits}
           x_bins={localXBins}
           y_bins={localYBins}
           z_values={localZValues}
@@ -1561,6 +1590,10 @@ export default function TableEditor2D({
           selectionRange={selectionRange}
           onSelectionChange={handleSelectionChange}
           onCellDoubleClick={handleCellDoubleClick}
+          editCell={typedEdit}
+          onEditText={(text) => setTypedEdit((cur) => (cur ? { ...cur, text, selectAll: false } : cur))}
+          onEditCommit={commitTypedEdit}
+          onEditCancel={() => setTypedEdit(null)}
           historyTrail={visibleHistoryTrail}
           lockedCells={lockedCells}
           onCellLock={handleCellLock}

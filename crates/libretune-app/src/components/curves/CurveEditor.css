@@ -422,3 +422,60 @@
   margin: 4px 10px;
   background: rgba(255, 255, 255, 0.1);
 }
+
+/* HaniCore fork (owner 2026-11-30): TunerStudio layout - the graph on top,
+   a two-row table (values over bins) under it, exactly as wide as the graph
+   (the component sets its width), the live cells marked. */
+.curve-editor.ts-layout .curve-content,
+.curve-editor.ts-layout.embedded .curve-content {
+  flex-direction: column;
+  align-items: flex-start;
+}
+.curve-editor.ts-layout .curve-bottom-section,
+.curve-editor.ts-layout.embedded .curve-bottom-section {
+  width: auto;
+}
+.curve-editor.ts-layout .curve-table-ts {
+  max-height: none;
+  overflow: hidden;
+  flex: none;
+  box-sizing: border-box;
+}
+.curve-editor.ts-layout .curve-table-ts table {
+  width: 100%;
+  table-layout: fixed;
+  font-size: 11px;
+}
+.curve-editor.ts-layout .curve-table-ts th {
+  width: 58px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
+  padding: 2px 4px;
+  border-bottom: none;
+  font-size: 10px;
+}
+.curve-editor.ts-layout .curve-table-ts td {
+  min-width: 0;
+  padding: 2px 1px;
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+.curve-editor.ts-layout .curve-table-ts td input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  font-size: 11px;
+}
+.curve-editor.ts-layout .curve-table-ts td.selected {
+  box-shadow: inset 0 0 0 2px rgba(74, 158, 255, 0.9);
+}
+.curve-editor.ts-layout .curve-table-ts td.live {
+  outline: 2px solid #ff4444;
+  outline-offset: -2px;
+  font-weight: 700;
+}

@@ -228,3 +228,34 @@
 .tabbar-overflow-item:hover .tab-close {
   opacity: 1;
 }
+
+/* HaniCore fork (owner 2026-11-30): tab right-click menu */
+.tab-context-menu {
+  position: fixed;
+  z-index: 10000;
+  min-width: 190px;
+  padding: 4px 0;
+  background: var(--bg-secondary, #2a2a2e);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+.tab-context-menu button {
+  display: block;
+  width: 100%;
+  padding: 6px 14px;
+  text-align: left;
+  background: none;
+  border: none;
+  color: var(--text-primary, #eee);
+  font-size: 13px;
+  cursor: pointer;
+}
+.tab-context-menu button:hover {
+  background: rgba(74, 158, 255, 0.25);
+}
+.tab-context-sep {
+  height: 1px;
+  margin: 4px 0;
+  background: rgba(255, 255, 255, 0.12);
+}

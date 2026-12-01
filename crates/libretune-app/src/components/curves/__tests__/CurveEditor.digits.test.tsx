@@ -34,7 +34,8 @@ describe('CurveEditor digits (issue #331)', () => {
 
   it('renders Y bins with their own digits precision', () => {
     render(<CurveEditor data={curveData()} />);
-    expect(screen.getByText('20')).toBeTruthy();
+    // the table cell (the graph's y grid may label 20 too - HaniCore fork)
+    expect(screen.getAllByText('20').some((el) => el.tagName === 'TD')).toBe(true);
   });
 
   it('falls back to 2 decimals when the backend sends no digits', () => {

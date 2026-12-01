@@ -1,7 +1,7 @@
 // Modified 2026-11-02 in the HaniCore K-line fork of LibreTune (see FORK.md).
 /**
  * CurveEditor - Unified curve editing component
- * 
+ *
  * Renders and allows editing of 2D curves from INI CurveEditor definitions.
  * Supports both embedded mode (in dialogs) and standalone mode (as a tab).
  */
@@ -167,7 +167,7 @@ export default function CurveEditor({
     };
   }
   // Determine if data is valid - used for conditional rendering after hooks
-  const hasValidData = 
+  const hasValidData =
     data &&
     data.x_bins && Array.isArray(data.x_bins) && data.x_bins.length > 0 &&
     data.y_bins && Array.isArray(data.y_bins) && data.y_bins.length > 0;
@@ -184,7 +184,7 @@ export default function CurveEditor({
 
   // Get realtime value for the X output channel from Zustand store
   const xOutputChannelValue = useChannelValue(safeXOutputChannel, undefined);
-  
+
   // Local copies for editing
   const [localXBins, setLocalXBins] = useState<number[]>([...safeXBinsArray]);
   const [localYBins, setLocalYBins] = useState<number[]>([...safeYBins]);
@@ -236,15 +236,15 @@ export default function CurveEditor({
   // Click-outside handler for context menu
   useEffect(() => {
     if (!contextMenu) return;
-    
+
     const handleClickOutside = () => closeContextMenu();
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') closeContextMenu();
     };
-    
+
     document.addEventListener('click', handleClickOutside);
     document.addEventListener('keydown', handleEscape);
-    
+
     return () => {
       document.removeEventListener('click', handleClickOutside);
       document.removeEventListener('keydown', handleEscape);
@@ -294,15 +294,15 @@ export default function CurveEditor({
     if (!hasValidData || !data.x_bins || data.x_bins.length === 0) {
       return { min: 0, max: 100, step: 10 };
     }
-    
-    const base = data.x_axis 
+
+    const base = data.x_axis
       ? { min: data.x_axis[0], max: data.x_axis[1], step: data.x_axis[2] }
       : (() => {
           const min = Math.min(...data.x_bins);
           const max = Math.max(...data.x_bins);
           return { min, max, step: getNiceStep(min, max) };
         })();
-    
+
     if (!xAxisOverride.auto) {
       return {
         min: xAxisOverride.min ?? base.min,
@@ -318,19 +318,20 @@ export default function CurveEditor({
     if (!hasValidData || !localYBins || localYBins.length === 0) {
       return { min: 0, max: 100, step: 10 };
     }
-    
+
     const yMin = Math.min(...localYBins);
     const yMax = Math.max(...localYBins);
     const dataPadding = (yMax - yMin) * 0.1 || 0.5;
-    
-    const base = data.y_axis 
-      ? { min: data.y_axis[0], max: data.y_axis[1], step: data.y_axis[2] }
-      : (() => {
+
+    // HaniCore fork (owner 2026-11-30): the graph fits the DATA. With the
+    // .ini yAxis (e.g. 0..100) small values drew a flat line; that range now
+    // only bounds what an edit may write (yLimit below).
+    const base = (() => {
           const min = yMin - dataPadding;
           const max = yMax + dataPadding;
           return { min, max, step: getNiceStep(min, max) };
         })();
-    
+
     if (!yAxisOverride.auto) {
       return {
         min: yAxisOverride.min ?? base.min,
@@ -339,7 +340,12 @@ export default function CurveEditor({
       };
     }
     return base;
-  }, [hasValidData, data?.y_axis, localYBins, yAxisOverride]);
+  }, [hasValidData, localYBins, yAxisOverride, getNiceStep]);
+
+  // The .ini yAxis bounds edits and drags (HaniCore fork).
+  const yLimit = useMemo(() => (data?.y_axis
+    ? { min: Math.min(data.y_axis[0], data.y_axis[1]), max: Math.max(data.y_axis[0], data.y_axis[1]) }
+    : { min: -Infinity, max: Infinity }), [data?.y_axis]);
 
   // Scale functions
   const scaleX = useCallback((x: number) => {
@@ -361,17 +367,17 @@ export default function CurveEditor({
   // Generate grid lines with limited labels for readability
   const gridLines = useMemo(() => {
     const lines: { x1: number; y1: number; x2: number; y2: number; label?: string; isAxis?: boolean }[] = [];
-    
+
     // X-axis: INI step value is the number of divisions, not the step size
     // Limit to ~7 labels max for readability
     const xRange = xAxis.max - xAxis.min;
     const xDivisions = Math.min(xAxis.step || 10, 10); // step is actually division count
     const xStep = xRange / xDivisions;
-    
+
     // Calculate a nice round step value
     const xNiceStep = Math.ceil(xStep / 10) * 10 || xStep; // Round to nearest 10
     const xLabelStep = xRange / Math.min(7, Math.ceil(xRange / xNiceStep));
-    
+
     for (let x = xAxis.min; x <= xAxis.max + 0.001; x += xLabelStep) {
       const roundedX = Math.round(x);
       lines.push({
@@ -381,23 +387,25 @@ export default function CurveEditor({
         isAxis: roundedX === xAxis.min
       });
     }
-    
+
     // Y-axis: Similar treatment - step is division count
-    const yRange = yAxis.max - yAxis.min;
-    const yDivisions = Math.min(yAxis.step || 10, 10);
-    const yLabelStep = yRange / yDivisions;
-    
-    for (let y = yAxis.min; y <= yAxis.max + 0.001; y += yLabelStep) {
+    // HaniCore fork: round values at a nice step inside the fitted range.
+    const yNice = getNiceStep(yAxis.min, yAxis.max, 5);
+    lines.push({
+      x1: padding.left, y1: scaleY(yAxis.min),
+      x2: chartWidth - padding.right, y2: scaleY(yAxis.min),
+      isAxis: true
+    });
+    for (let y = Math.ceil(yAxis.min / yNice) * yNice; y <= yAxis.max + yNice * 1e-6; y += yNice) {
       lines.push({
         x1: padding.left, y1: scaleY(y),
         x2: chartWidth - padding.right, y2: scaleY(y),
-        label: y.toFixed(yDigits),
-        isAxis: Math.abs(y - yAxis.min) < 0.001
+        label: y.toFixed(Math.max(yDigits, yNice < 1 ? Math.ceil(-Math.log10(yNice)) : 0)),
       });
     }
-    
+
     return lines;
-  }, [xAxis, yAxis, scaleX, scaleY, chartWidth, chartHeight, padding, xDigits, yDigits]);
+  }, [xAxis, yAxis, scaleX, scaleY, chartWidth, chartHeight, padding, xDigits, yDigits, getNiceStep]);
 
   // Polyline points
   const polylinePoints = useMemo(() => {
@@ -410,9 +418,11 @@ export default function CurveEditor({
     if (!hasValidData || localXBins.length === 0) return null;
     if (xOutputChannelValue === undefined || !data.x_output_channel) return null;
     const xValue = xOutputChannelValue;
-    
+
     // Find the interpolated Y value (supports ascending or descending bins)
     let yValue = localYBins[0] ?? 0;
+    let lo = 0;
+    let hi = 0;
     const ascending = localXBins[0] <= localXBins[localXBins.length - 1];
     for (let i = 0; i < localXBins.length - 1; i++) {
       const start = localXBins[i];
@@ -424,14 +434,17 @@ export default function CurveEditor({
         const denom = end - start;
         const t = denom !== 0 ? (xValue - start) / denom : 0;
         yValue = (localYBins[i] ?? 0) + t * ((localYBins[i + 1] ?? 0) - (localYBins[i] ?? 0));
+        lo = i;
+        hi = t > 0 ? i + 1 : i;
         break;
       }
     }
     if ((ascending && xValue > localXBins[localXBins.length - 1]) || (!ascending && xValue < localXBins[localXBins.length - 1])) {
       yValue = localYBins[localYBins.length - 1] ?? 0;
+      lo = hi = localXBins.length - 1;
     }
-    
-    return { x: xValue, y: yValue, screenX: scaleX(xValue), screenY: scaleY(yValue) };
+
+    return { x: xValue, y: yValue, lo, hi, screenX: scaleX(xValue), screenY: scaleY(yValue) };
   }, [hasValidData, xOutputChannelValue, data?.x_output_channel, localXBins, localYBins, scaleX, scaleY]);
 
   // Persist changes to backend
@@ -496,7 +509,7 @@ export default function CurveEditor({
         redo();
       }
     };
-    
+
     const container = containerRef.current;
     if (container) {
       container.addEventListener('keydown', handleKeyDown);
@@ -521,13 +534,13 @@ export default function CurveEditor({
     const screenY = clientY - rect.top;
     let newY = unscaleY(screenY);
     // Clamp to axis bounds
-    newY = Math.max(yAxis.min, Math.min(yAxis.max, newY));
+    newY = Math.max(yLimit.min, Math.min(yLimit.max, newY));
     setLocalYBins(prev => {
       const next = [...prev];
       next[pointIndex] = newY;
       return next;
     });
-  }, [dragPointIndex, unscaleY, yAxis]);
+  }, [dragPointIndex, unscaleY, yLimit]);
 
   // Click anywhere in the plot area to grab the nearest point and drag it
   // (TS-style curve editing — no need to hit the small point circles).
@@ -600,7 +613,7 @@ export default function CurveEditor({
         setLocalXBins(newXBins);
         persistCurveValues(newXBins, localYBins);
       } else {
-        const clamped = Math.max(yAxis.min, Math.min(yAxis.max, parsed));
+        const clamped = Math.max(yLimit.min, Math.min(yLimit.max, parsed));
         const newYBins = [...localYBins];
         newYBins[index] = clamped;
         setLocalYBins(newYBins);
@@ -608,7 +621,7 @@ export default function CurveEditor({
       }
       setEditingCell(null);
     },
-    [editValue, xAxis, yAxis, localXBins, localYBins, persistCurveValues],
+    [editValue, xAxis, yLimit, localXBins, localYBins, persistCurveValues],
   );
 
   // Handle table cell edit
@@ -755,64 +768,57 @@ Suggestion: {errorInfo.suggestion}
 
   console.log(`[CurveEditor] Rendering curve '${data.name}' in ${embedded ? 'embedded' : 'standalone'} mode with ${localXBins.length} points`);
 
-  const renderCurveTableBody = () =>
-    localXBins.map((x, i) => {
-      const xValue = x ?? 0;
-      const yValue = localYBins[i] ?? 0;
-      const xCellStyle = getHeatmapCellStyle(xValue, xAxis.min, xAxis.max);
-      const yCellStyle = getHeatmapCellStyle(yValue, yAxis.min, yAxis.max);
-      const editingX = editingCell?.index === i && editingCell.axis === 'x';
-      const editingY = editingCell?.index === i && editingCell.axis === 'y';
-
-      return (
-        <tr
-          key={i}
-          className={selectedPoint === i ? 'selected' : ''}
-          onClick={() => handleRowClick(i)}
-        >
-          <td
-            className="x-cell"
-            style={xCellStyle}
-            onDoubleClick={() => handleCellDoubleClick(i, 'x')}
-          >
-            {editingX ? (
-              <input
-                type="text"
-                value={editValue}
-                onChange={(e) => setEditValue(e.target.value)}
-                onKeyDown={(e) => handleCellKeyDown(e, i, 'x')}
-                onBlur={() => handleCellBlur(i, 'x')}
-                autoFocus
-              />
-            ) : (
-              xValue.toFixed(xDigits)
-            )}
-          </td>
-          <td
-            className="y-cell"
-            style={yCellStyle}
-            onDoubleClick={() => handleCellDoubleClick(i, 'y')}
-          >
-            {editingY ? (
-              <input
-                type="text"
-                value={editValue}
-                onChange={(e) => setEditValue(e.target.value)}
-                onKeyDown={(e) => handleCellKeyDown(e, i, 'y')}
-                onBlur={() => handleCellBlur(i, 'y')}
-                autoFocus
-              />
-            ) : (
-              yValue.toFixed(yDigits)
-            )}
-          </td>
-        </tr>
-      );
-    });
+  // HaniCore fork (owner 2026-11-30): TunerStudio's table under the graph.
+  const renderCurveCell = (axis: 'x' | 'y', i: number) => {
+    const v = (axis === 'x' ? localXBins[i] : localYBins[i]) ?? 0;
+    const editing = editingCell?.index === i && editingCell.axis === axis;
+    const live = !!liveCursor && (i === liveCursor.lo || i === liveCursor.hi);
+    const style = axis === 'x'
+      ? getHeatmapCellStyle(v, xAxis.min, xAxis.max)
+      : getHeatmapCellStyle(v, yAxis.min, yAxis.max);
+    return (
+      <td
+        key={`${axis}${i}`}
+        className={`${axis}-cell${selectedPoint === i ? ' selected' : ''}${live ? ' live' : ''}`}
+        style={style}
+        onClick={() => handleRowClick(i)}
+        onDoubleClick={() => handleCellDoubleClick(i, axis)}
+      >
+        {editing ? (
+          <input
+            type="text"
+            value={editValue}
+            onChange={(e) => setEditValue(e.target.value)}
+            onKeyDown={(e) => handleCellKeyDown(e, i, axis)}
+            onBlur={() => handleCellBlur(i, axis)}
+            autoFocus
+          />
+        ) : (
+          v.toFixed(axis === 'x' ? xDigits : yDigits)
+        )}
+      </td>
+    );
+  };
+  const renderCurveTableTs = () => (
+    <div className="curve-data-table curve-table-ts" style={{ width: chartWidth }}>
+      <table>
+        <tbody>
+          <tr>
+            <th>{data.y_label}</th>
+            {localYBins.map((_, i) => renderCurveCell('y', i))}
+          </tr>
+          <tr>
+            <th>{data.x_label}</th>
+            {localXBins.map((_, i) => renderCurveCell('x', i))}
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
 
   return (
     <div
-      className={`curve-editor ${embedded ? 'embedded' : 'standalone'}`}
+      className={`curve-editor ts-layout ${embedded ? 'embedded' : 'standalone'}`}
       ref={containerRef}
       tabIndex={0} // Enable keyboard focus for undo/redo shortcuts
     >
@@ -824,17 +830,17 @@ Suggestion: {errorInfo.suggestion}
           </button>
           <h2 className="curve-title">{displayTitle}</h2>
           <div className="curve-toolbar">
-            <button 
-              className="toolbar-btn" 
-              title="Undo (Ctrl+Z)" 
+            <button
+              className="toolbar-btn"
+              title="Undo (Ctrl+Z)"
               onClick={undo}
               disabled={historyIndex < 0}
             >
               <Undo2 size={16} />
             </button>
-            <button 
-              className="toolbar-btn" 
-              title="Redo (Ctrl+Y)" 
+            <button
+              className="toolbar-btn"
+              title="Redo (Ctrl+Y)"
               onClick={redo}
               disabled={historyIndex >= history.length - 1}
             >
@@ -995,17 +1001,7 @@ Suggestion: {errorInfo.suggestion}
         {/* Bottom section: gauge + data table (embedded only uses stacked layout) */}
         {embedded ? (
           <div className="curve-bottom-section">
-            <div className="curve-data-table">
-          <table>
-            <thead>
-              <tr>
-                <th>{data.x_label}</th>
-                <th>{data.y_label}</th>
-              </tr>
-            </thead>
-            <tbody>{renderCurveTableBody()}</tbody>
-          </table>
-        </div>
+            {renderCurveTableTs()}
             {(gaugeConfig || simpleGaugeInfo) && (
               <GaugeLiveReadout
                 className="curve-live-readout"
@@ -1016,25 +1012,15 @@ Suggestion: {errorInfo.suggestion}
             )}
           </div>
         ) : (
-          /* Standalone mode: table beside chart */
-          <div className="curve-data-table">
-            <table>
-              <thead>
-                <tr>
-                  <th>{data.x_label}</th>
-                  <th>{data.y_label}</th>
-                </tr>
-              </thead>
-              <tbody>{renderCurveTableBody()}</tbody>
-            </table>
-          </div>
+          /* Standalone mode: the same table under the chart */
+          renderCurveTableTs()
         )}
       </div>
 
       {/* Context menu for axis scaling */}
       {contextMenu && (
-        <div 
-          className="curve-context-menu" 
+        <div
+          className="curve-context-menu"
           style={{ left: contextMenu.x, top: contextMenu.y }}
           onClick={(e) => e.stopPropagation()}
         >

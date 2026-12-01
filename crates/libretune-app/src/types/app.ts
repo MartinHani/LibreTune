@@ -113,6 +113,8 @@ export interface BackendTableData {
   x_output_channel?: string | null;
   y_output_channel?: string | null;
   size_info?: TableSizeInfo | null;
+  /** Cell decimals from the map constant's INI digits (HaniCore fork). */
+  z_digits?: number;
 }
 
 export interface BackendCurveData {
@@ -147,6 +149,7 @@ export const toTunerTableData = (data: BackendTableData): TunerTableData => ({
   yLabel: data.y_axis_name || 'Y',
   xOutputChannel: data.x_output_channel ?? undefined,
   yOutputChannel: data.y_output_channel ?? undefined,
+  precision: data.z_digits,
 });
 
 export const toCurveData = (data: BackendCurveData): CurveData => ({

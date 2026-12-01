@@ -163,12 +163,30 @@ pub async fn get_status_bar_defaults(
 ) -> Result<Vec<String>, String> {
     // First check if user has saved custom status bar channels
     let settings = load_settings(&app);
-    if !settings.status_bar_channels.is_empty() {
-        return Ok(settings.status_bar_channels);
-    }
-
     let def_guard = state.definition.lock().await;
     let def = def_guard.as_ref().ok_or("Definition not loaded")?;
+    // HaniCore fork (2026-11-28, owner): the measured lambda is always in the
+    // bottom bar when the .ini has one - also on a saved channel list.
+    // 2026-11-30 (owner): the coolant temperature likewise.
+    let with_lambda = |mut v: Vec<String>| -> Vec<String> {
+        for group in [
+            &["lambdaValue", "lambda1", "lambda", "AFR", "afr"][..],
+            &["coolant", "CLT", "clt"][..],
+        ] {
+            for name in group {
+                if def.output_channels.contains_key(*name) {
+                    if !v.iter().any(|c| c == name) {
+                        v.push(name.to_string());
+                    }
+                    break;
+                }
+            }
+        }
+        v
+    };
+    if !settings.status_bar_channels.is_empty() {
+        return Ok(with_lambda(settings.status_bar_channels));
+    }
 
     // Try to get channels from FrontPage gauges first
     if let Some(fp) = &def.frontpage {
@@ -181,7 +199,7 @@ pub async fn get_status_bar_defaults(
                 }
             }
             if !channels.is_empty() {
-                return Ok(channels);
+                return Ok(with_lambda(channels));
             }
         }
     }
@@ -205,5 +223,5 @@ pub async fn get_status_bar_defaults(
         defaults = def.output_channels.keys().take(4).cloned().collect();
     }
 
-    Ok(defaults)
+    Ok(with_lambda(defaults))
 }
