@@ -637,6 +637,13 @@ impl<W: KWire> Updater<'_, W> {
         self.say(&format!(
             "the line did not hold {BULK_RATE} baud - staying at {base}"
         ));
+        if self.kwp {
+            // On the vehicle path the ECU does not follow us back down (no
+            // rate hunt on a shared bus): it stays at the bulk rate and every
+            // later request goes unanswered ("no reply to R\0", HaniCore
+            // GitHub #4). Re-enter the session at the base rate.
+            self.recover_link()?;
+        }
         Ok(false)
     }
 
