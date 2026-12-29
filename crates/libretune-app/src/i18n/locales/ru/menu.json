@@ -1,0 +1,58 @@
+{
+  "file": {
+    "title": "&Файл",
+    "newProject": "&Новый проект…\tCtrl+N",
+    "importProject": "&Импорт проекта TS…",
+    "closeProject": "&Закрыть проект",
+    "saveTune": "&Сохранить калибровку\tCtrl+S",
+    "saveTuneAs": "Сохранить калибровку &как…",
+    "loadTune": "&Загрузить калибровку…",
+    "createRestorePoint": "Создать точку &восстановления",
+    "restorePoints": "&Точки восстановления…",
+    "tuneHistory": "И&стория калибровки…",
+    "burnToEcu": "За&писать в ЭБУ (Burn)\tCtrl+B",
+    "exit": "В&ыход",
+    "settings": "&Настройки…"
+  },
+  "edit": {
+    "title": "&Правка",
+    "undo": "&Отменить\tCtrl+Z",
+    "redo": "&Повторить\tCtrl+Y",
+    "cut": "Вы&резать\tCtrl+X",
+    "copy": "&Копировать\tCtrl+C",
+    "paste": "&Вставить\tCtrl+V",
+    "resetToDefaults": "&Сбросить на значения по умолчанию"
+  },
+  "view": {
+    "title": "&Вид",
+    "dashboard": "&Приборная панель",
+    "toggleSidebar": "&Боковая панель",
+    "theme": "&Тема"
+  },
+  "tools": {
+    "title": "&Инструменты",
+    "autotune": "&AutoTune",
+    "dataLogging": "&Запись данных",
+    "outputChannelStatus": "&Состояние выходных каналов",
+    "toothLogger": "Логгер &зубьев",
+    "compositeLogger": "Составной &логгер",
+    "ecuConsole": "&Консоль ЭБУ",
+    "ecuLuaEditor": "Редактор &Lua в ЭБУ",
+    "updateFirmware": "Обновить &прошивку ЭБУ…",
+    "enterDfuMode": "Войти в режим &DFU…",
+    "tableCompare": "С&равнение таблиц",
+    "tuneFileDiff": "Сравнение &калибровок…",
+    "dynoData": "Данные с&тенда…",
+    "mathChannels": "Р&асчётные каналы…",
+    "generateBaseMap": "Создать &базовую калибровку…",
+    "plugins": "Пла&гины…",
+    "aiAssistant": "&ИИ-ассистент",
+    "ecuConnection": "Подкл&ючение к ЭБУ…"
+  },
+  "help": {
+    "title": "&Справка",
+    "userManual": "&Руководство пользователя",
+    "keyboardShortcuts": "&Сочетания клавиш",
+    "about": "&О программе LibreTune"
+  }
+}

@@ -1,7 +1,7 @@
 // Modified 2026-11-04 in the HaniCore K-line fork of LibreTune (see FORK.md).
 //! INI metadata commands (tables, curves, frontpage, gauges).
 
-use crate::commands::string_context::{build_string_context, numeric_context_from_tune};
+use crate::commands::string_context::build_string_context;
 use crate::state::AppState;
 use libretune_core::ini::expression::evaluate_display_string;
 use serde::Serialize;
@@ -148,10 +148,7 @@ pub async fn get_frontpage(
     state: tauri::State<'_, AppState>,
 ) -> Result<Option<FrontPageInfo>, String> {
     let string_ctx = build_string_context(&state).await;
-    let numeric = {
-        let tune = state.current_tune.lock().await;
-        numeric_context_from_tune(tune.as_ref())
-    };
+    let numeric = crate::commands::string_context::numeric_context_with_def(&state).await;
 
     let def_guard = state.definition.lock().await;
     let def = def_guard.as_ref().ok_or("Definition not loaded")?;

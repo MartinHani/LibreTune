@@ -35,6 +35,21 @@ const HDR_MAGIC0: u16 = 0x4348; // 'HC'
 const HDR_MAGIC1: u16 = 0x5041; // 'AP'
 const HDR_SEAL: u16 = 0x5AA5;
 const STAGE_CHUNK: u32 = 64; // bounded by hcts.c RXMAX = 72
+/// How long a new 64 KiB sector may still be erasing in the background.
+#[cfg(not(test))]
+const SECTOR_WAIT: Duration = Duration::from_secs(30);
+#[cfg(test)]
+const SECTOR_WAIT: Duration = Duration::from_millis(300);
+
+/// 64 KiB sectors the board's loader copies: the 1.8T ME7.5 (018DC, board 4)
+/// has five since HaniCore 1.3, every other board four.
+fn app_sectors(board: u16) -> usize {
+    if board == 4 {
+        5
+    } else {
+        4
+    }
+}
 
 const UPD_OCH: u16 = 478;
 const UPD_OCH_LEN: usize = 18;
@@ -165,9 +180,10 @@ pub fn parse_app(image: &[u8]) -> Result<AppImage, String> {
     let length = u32le(image, h + 10) as usize;
     let hdr_crc = u32le(image, h + 14);
     let build = u32le(image, h + 18);
-    if !(HDR_OFF - APP_BASE + 32..=0x40000).contains(&length) {
+    let sectors = app_sectors(board);
+    if !(HDR_OFF - APP_BASE + 32..=sectors << 16).contains(&length) {
         return Err(format!(
-            "app length 0x{length:X} is not within (header, 4 sectors]"
+            "app length 0x{length:X} is not within (header, {sectors} sectors]"
         ));
     }
     let body = image[APP_BASE..APP_BASE + length].to_vec();
@@ -793,7 +809,7 @@ impl<W: KWire> Updater<'_, W> {
             }
             if off & 0xFFFF == 0 {
                 // that sector may still be erasing in the background
-                let end = Instant::now() + Duration::from_secs(30);
+                let end = Instant::now() + SECTOR_WAIT;
                 let mut st = self.status()?;
                 while st.erased as u32 <= off >> 16 && Instant::now() < end {
                     if st.state == ST_FAILED {
@@ -804,6 +820,11 @@ impl<W: KWire> Updater<'_, W> {
                     }
                     sleep(ms(10));
                     st = self.status()?;
+                }
+                if off >= 0x40000 && st.erased as u32 <= off >> 16 {
+                    // an ECU with the older four-sector layout never erases a
+                    // fifth: it would refuse this chunk forever
+                    return fatal("this firmware needs a newer flash layout than the ECU has: flash it ONCE in boot mode, then load your tune. The ECU still runs its old firmware and tune");
                 }
             }
             let mut req = b"!w".to_vec();
@@ -1322,14 +1343,20 @@ fn migrate(
         };
         // 2026-12-01: a 0/1 number field that became an On/Off choice keeps
         // its raw value (me711_migrate_calibration.py, the same rule)
-        if s.kind == "scalar" && d.kind == "bits" && s.shape.is_empty()
-            && s.off + s.width <= src_page.len() && d.off + d.width <= page.len()
+        if s.kind == "scalar"
+            && d.kind == "bits"
+            && s.shape.is_empty()
+            && s.off + s.width <= src_page.len()
+            && d.off + d.width <= page.len()
         {
             let (lo_d, hi_d) = d.bits.expect("bits");
             let v = get_be(src_page, s.off, s.width, false);
             let ok = v >= 0
                 && v < (1i64 << (hi_d - lo_d + 1))
-                && d.labels.as_ref().and_then(|l| l.get(v as usize)).map_or(false, |x| x != "INVALID");
+                && d.labels
+                    .as_ref()
+                    .and_then(|l| l.get(v as usize))
+                    .map_or(false, |x| x != "INVALID");
             if ok {
                 let mask = ((1i64 << (hi_d - lo_d + 1)) - 1) << lo_d;
                 let cur = get_be(&page, d.off, d.width, false);
@@ -1788,12 +1815,15 @@ mod tests {
 "#;
 
     fn image(sig: &str, ver_prefix: &str, build: u32, board: u16) -> Vec<u8> {
+        image_len(sig, ver_prefix, build, board, 0x1000)
+    }
+
+    fn image_len(sig: &str, ver_prefix: &str, build: u32, board: u16, length: u32) -> Vec<u8> {
         let mut good = vec![0xFFu8; 0x100000];
         let h = HDR_OFF;
         good[h..h + 2].copy_from_slice(&HDR_MAGIC0.to_le_bytes());
         good[h + 2..h + 4].copy_from_slice(&HDR_MAGIC1.to_le_bytes());
         good[h + 4..h + 6].copy_from_slice(&board.to_le_bytes());
-        let length = 0x1000u32;
         good[h + 10..h + 14].copy_from_slice(&length.to_le_bytes());
         good[h + 18..h + 22].copy_from_slice(&build.to_le_bytes());
         good[h + 30..h + 32].copy_from_slice(&HDR_SEAL.to_le_bytes());
@@ -1852,6 +1882,7 @@ mod tests {
         busy_every: u32,
         refuse_begin: bool,
         marker: u16,
+        sectors: u16,
         validation: u16,
         log: std::sync::Arc<std::sync::Mutex<Vec<u32>>>,
     }
@@ -1877,7 +1908,7 @@ mod tests {
                 erase_polls: 0,
                 write_polls: 0,
                 sealing: false,
-                mem: vec![0xFF; 0x40000],
+                mem: vec![0xFF; 0x50000],
                 n: 0,
                 wn: 0,
                 writes: 0,
@@ -1888,6 +1919,7 @@ mod tests {
                 busy_every: 0,
                 refuse_begin: false,
                 marker: UPD_MARKER,
+                sectors: 4,
                 validation: 0,
                 log: Default::default(),
             }
@@ -1920,7 +1952,7 @@ mod tests {
                 self.cmd as u16,
                 self.marker,
                 0,
-                4,
+                self.sectors,
             ];
             w.iter().flat_map(|v| v.to_be_bytes()).collect()
         }
@@ -1978,6 +2010,7 @@ mod tests {
                         if !(self.state == ST_READY || self.state == ST_WRITING)
                             || self.sealing
                             || off != self.recv
+                            || off >> 16 >= self.sectors as u32
                             || busy
                         {
                             self.note(b'w', 3); // refused: out of order / full
@@ -2212,6 +2245,62 @@ mod tests {
             .iter()
             .any(|l| l.contains("UPDATE COMPLETE: build 12345678")));
         assert!(lines.iter().any(|l| l.contains("EQUALS")));
+    }
+
+    /// HaniCore 1.3 on the 018DC is longer than four sectors.
+    fn five_sector_app() -> AppImage {
+        parse_app(&image_len(
+            "HaniCore ME75DC BBDC7743",
+            "HaniCore V1.3 / Bosch ME7.5 DC",
+            0x12345678,
+            4,
+            0x40100,
+        ))
+        .unwrap()
+    }
+
+    #[test]
+    fn only_the_018dc_takes_five_sectors() {
+        assert_eq!(five_sector_app().length, 0x40100);
+        for (board, len) in [
+            (1, 0x40100),
+            (2, 0x40100),
+            (3, 0x40100),
+            (5, 0x40100),
+            (4, 0x50002),
+        ] {
+            let e = parse_app(&image_len(
+                "HaniCore X BBDC7743",
+                "HaniCore V1.3 / X",
+                1,
+                board,
+                len,
+            ))
+            .unwrap_err();
+            assert!(e.contains("sectors]"), "board {board}: {e}");
+        }
+    }
+
+    #[test]
+    fn five_sectors_go_in_and_an_old_layout_stops_with_the_reason() {
+        let sig_ini = "signature = \"HaniCore ME75DC BBDC7743\"\n[Constants]\n   pageSize = 64\n[OutputChannels]\n";
+        let a = five_sector_app();
+        for sectors in [5u16, 4] {
+            let d = Dir::new(&format!("five{sectors}"), sig_ini, sig_ini);
+            let mut f = Fake::new("BBDC7743", &a, 64);
+            f.sectors = sectors;
+            let log = f.log.clone();
+            let r = run_on_wire(f, &a, &d.req(), &mut |_| {});
+            let written = log.lock().unwrap().len();
+            if sectors == 5 {
+                r.unwrap();
+                assert_eq!(written, plan_chunks(a.length as u32).len());
+            } else {
+                let e = r.unwrap_err();
+                assert!(e.contains("ONCE in boot mode"), "{e}");
+                assert_eq!(written, 0x40000 / 64);
+            }
+        }
     }
 
     #[test]

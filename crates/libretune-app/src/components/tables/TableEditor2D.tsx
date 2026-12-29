@@ -1581,6 +1581,8 @@ export default function TableEditor2D({
         }}
       >
         <TableGrid
+          xAxisName={x_axis_name}
+          yAxisName={y_axis_name}
           digits={z_digits}
           x_bins={localXBins}
           y_bins={localYBins}

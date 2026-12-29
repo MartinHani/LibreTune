@@ -16,6 +16,9 @@ export interface SelectionRange {
 }
 
 interface TableGridProps {
+  /** Axis names (already evaluated); the corner cell shows the row axis */
+  xAxisName?: string;
+  yAxisName?: string;
   x_bins: number[];
   y_bins: number[];
   z_values: number[][];
@@ -82,6 +85,8 @@ function shouldShowAxisLabel(index: number, count: number, step: number): boolea
 }
 
 function TableGrid({
+  xAxisName,
+  yAxisName,
   x_bins,
   y_bins,
   z_values,
@@ -500,7 +505,13 @@ function TableGrid({
   const xHeaderRow = (
     <>
       {/* Corner cell where the axes meet */}
-      <div className="axis-corner" />
+      <div
+        className="axis-corner"
+        title={xAxisName || yAxisName ? `Rows: ${yAxisName ?? ''}
+Columns: ${xAxisName ?? ''}` : undefined}
+      >
+        {yAxisName && <span className="axis-corner-name">{yAxisName}</span>}
+      </div>
 
       {/* X-axis headers; rendered above or below the rows depending on yAxisBottom */}
       {x_bins.map((val, i) => {

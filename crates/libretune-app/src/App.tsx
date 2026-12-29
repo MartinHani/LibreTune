@@ -1042,6 +1042,11 @@ function AppContent() {
       const newStatus = await invoke<ConnectionStatus>("get_connection_status");
       if (newStatus.state === "Connected" && newStatus.has_definition) {
         await doSync();
+        // HaniCore fork: field enable conditions and menu filters read
+        // constantValues; refresh it from the synced ECU page, or a new
+        // project keeps the zeros it opened with (every conditioned field grey).
+        const synced = await fetchConstants();
+        await fetchMenuTree(synced);
         
         // Save the successful connection port to project config and app memory
         if (currentProject) {

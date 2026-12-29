@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { RotateCcw, ChevronUp, ChevronDown, X, Plus, Lightbulb } from 'lucide-react';
+import { matchesShown } from '../../i18n/screenTranslator';
 import './StatusBarChannelSelector.css';
 
 interface ChannelInfo {
@@ -44,7 +45,7 @@ export default function StatusBarChannelSelector({
   const unselectedChannels = normalizedChannels.filter(ch => !selectedSet.has(ch.name || ''));
   const filteredUnselected = unselectedChannels.filter(ch =>
     (ch.name ?? '').toLowerCase().includes(filterText.toLowerCase()) ||
-    (ch.label && ch.label.toLowerCase().includes(filterText.toLowerCase()))
+    (ch.label && matchesShown(ch.label, filterText.toLowerCase()))
   );
 
   const handleAddChannel = (channelName: string) => {

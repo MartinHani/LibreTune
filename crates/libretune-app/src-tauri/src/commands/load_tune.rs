@@ -42,7 +42,7 @@ pub async fn load_tune(
     eprintln!("[INFO] LOADING TUNE FILE: {}", path);
     eprintln!("[INFO] ========================================");
 
-    let tune = TuneFile::load(&path).map_err(|e| format!("Failed to load tune: {}", e))?;
+    let mut tune = TuneFile::load(&path).map_err(|e| format!("Failed to load tune: {}", e))?;
 
     eprintln!("[INFO] ✓ Tune file loaded successfully");
     eprintln!("[INFO]   Signature: '{}'", tune.signature);
@@ -167,6 +167,10 @@ pub async fn load_tune(
             *state.migration_report.lock().await = None;
         }
         drop(def_guard);
+    }
+
+    if let Some(def) = state.definition.lock().await.as_ref() {
+        crate::commands::tune_apply::adapt_tune_from_other_layout(def, &mut tune);
     }
 
     let info = TuneInfo {

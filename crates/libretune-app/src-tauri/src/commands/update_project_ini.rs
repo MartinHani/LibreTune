@@ -58,7 +58,8 @@ pub async fn update_project_ini(
     *cache_guard = Some(cache);
 
     // Re-apply project tune constants with new definition
-    if let Some(tune) = project_tune {
+    if let Some(mut tune) = project_tune {
+        crate::commands::tune_apply::adapt_tune_from_other_layout(&def_clone, &mut tune);
         if let Some(cache) = cache_guard.as_mut() {
             crate::commands::tune_apply::load_msq_pages_into_cache(cache, &tune);
             crate::commands::tune_apply::resolve_scales_for_tune(

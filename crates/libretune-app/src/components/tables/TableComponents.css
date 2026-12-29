@@ -134,6 +134,15 @@
 
 /* Y axis zero at bottom: the X header row sits under the data, sticky bottom */
 .table-editor-2d .table-grid-container--x-axis-bottom .axis-bin-label.x-bin,
+.table-editor-2d .axis-corner-name {
+  display: block;
+  padding: 2px 3px;
+  font-size: 0.68em;
+  line-height: 1.1;
+  color: var(--text-secondary, inherit);
+  overflow-wrap: anywhere;
+}
+
 .table-editor-2d .table-grid-container--x-axis-bottom .axis-corner {
   top: auto;
   bottom: 0;

@@ -61,8 +61,9 @@ pub async fn create_project(
         let tune_path_ref = std::path::Path::new(&tune_file);
         if tune_path_ref.exists() {
             // TuneFile::load handles both XML and MSQ formats automatically
-            let tune =
+            let mut tune =
                 TuneFile::load(tune_path_ref).map_err(|e| format!("Failed to load tune: {}", e))?;
+            crate::commands::tune_apply::adapt_tune_from_other_layout(&def, &mut tune);
 
             // Apply tune constants to cache (same logic as load_tune)
             {
@@ -324,7 +325,8 @@ pub async fn open_project(
     };
 
     // Initialize TuneCache and load project tune
-    if let Some(tune) = tune_to_load {
+    if let Some(mut tune) = tune_to_load {
+        crate::commands::tune_apply::adapt_tune_from_other_layout(&def_clone, &mut tune);
         // Create TuneCache from definition
         let cache = TuneCache::from_definition(&def_clone);
         let mut cache_guard = state.tune_cache.lock().await;

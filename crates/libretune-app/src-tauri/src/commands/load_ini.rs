@@ -98,7 +98,10 @@ pub async fn load_ini(
             *cache_guard = Some(cache);
 
             // Re-apply current tune to new cache if we have one
-            if let Some(tune) = current_tune {
+            if let Some(mut tune) = current_tune {
+                crate::commands::tune_apply::adapt_tune_from_other_layout(
+                    &def_clone, &mut tune,
+                );
                 eprintln!("[DEBUG] load_ini: Re-applying tune data to new INI definition");
                 crate::commands::tune_apply::load_msq_pages_into_cache(
                     cache_guard.as_mut().unwrap(),

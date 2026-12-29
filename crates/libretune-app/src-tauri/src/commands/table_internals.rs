@@ -1,6 +1,6 @@
 //! TableData struct and internal table helpers (extracted from lib.rs).
 
-use crate::commands::string_context::{build_string_context_filtered, numeric_context_from_tune};
+use crate::commands::string_context::build_string_context_filtered;
 use crate::state::AppState;
 use libretune_core::dynamic_table::{self, TableSizeInfo};
 use libretune_core::ini::expression::evaluate_display_string;
@@ -332,10 +332,7 @@ pub(crate) async fn get_table_data_internal(
         names
     };
     let string_ctx = build_string_context_filtered(state, Some(&label_filter)).await;
-    let numeric = {
-        let tune = state.current_tune.lock().await;
-        numeric_context_from_tune(tune.as_ref())
-    };
+    let numeric = crate::commands::string_context::numeric_context_with_def(state).await;
 
     Ok(TableData {
         name: table_name_out,

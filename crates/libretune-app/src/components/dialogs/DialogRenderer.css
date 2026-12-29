@@ -600,6 +600,28 @@
   min-height: 240px;
 }
 
+/* HaniCore fork 2026-12-19 (owner: "can't scroll down" in the knock windows; a
+   1366x650 sweep found every table window clipped): in a window a table keeps
+   its FULL height and the WINDOW scrolls. The rules above let a table panel
+   shrink to the height left over (flex: 1, min-height: 0, height: 100%), so
+   the grid was cut off, the settings under it could lie over it, and the
+   window never scrolled. The VE table keeps its own fit-to-viewport mode. */
+.dialog-view .nested-panel:has(.table-editor-2d:not(.table-editor-2d--ve-fit)) {
+  flex: 0 0 auto;
+}
+
+.dialog-view .table-editor-2d.embedded:not(.table-editor-2d--ve-fit) {
+  flex: 0 0 auto;
+  height: auto;
+  overflow: visible;
+}
+
+.dialog-view .table-editor-2d.embedded:not(.table-editor-2d--ve-fit) .editor-content {
+  flex: 0 0 auto;
+  overflow-x: auto;
+  overflow-y: visible;
+}
+
 .panel-loading {
   padding: 12px;
   color: var(--text-muted);

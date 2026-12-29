@@ -9,6 +9,7 @@ import {
 } from './types';
 import { DialogComponentsLayout } from './DialogComponentsLayout';
 import { LiveFooterContext } from './LiveFooter';
+import { screenText } from '../../i18n/screenTranslator';
 
 export interface DialogRendererProps {
   definition: DialogDefinition;
@@ -64,11 +65,14 @@ export default function DialogRenderer({ definition, onBack, openTable, context,
       if (!container) return;
       
       // Find field labels that match the search term
+      // The labels may be shown translated; the term can be in either language.
       const lowerTerm = highlightTerm.toLowerCase();
+      const shownTerm = screenText(highlightTerm).toLowerCase();
       const labels = container.querySelectorAll('.dialog-field label, .dialog-field-label');
       
       for (const label of labels) {
-        if (label.textContent?.toLowerCase().includes(lowerTerm)) {
+        const text = label.textContent?.toLowerCase() ?? '';
+        if (text.includes(lowerTerm) || text.includes(shownTerm)) {
           // Found a matching label - scroll to its parent field row
           const fieldRow = label.closest('.dialog-field') || label.closest('.dialog-row');
           if (fieldRow) {
@@ -120,7 +124,7 @@ export default function DialogRenderer({ definition, onBack, openTable, context,
               );
             }}
             className="icon-btn dialog-topic-help"
-            title={definition.topic_help}
+            title={/^https?:\/\//i.test(definition.topic_help) ? definition.topic_help : 'Help'}
           >
             <ExternalLink size={16} />
           </button>

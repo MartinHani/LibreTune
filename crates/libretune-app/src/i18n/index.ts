@@ -11,8 +11,8 @@
  *   Keep keys short; group by feature; never inline raw English in JSX
  *   for new code (use `t('namespace.key')`).
  * - INI-derived strings (menu items from ECU INI files, channel names,
- *   table titles) are passed through verbatim — they are content, not
- *   chrome, and translating them belongs in the INI itself.
+ *   table titles) are passed through verbatim. A language with a
+ *   `screen.json` (see `screenTranslator.ts`) translates them on screen only.
  *
  * Adding a new language:
  *   1. Copy `locales/en/` to `locales/<code>/`.
@@ -40,12 +40,18 @@ import huHUMenu from './locales/hu-HU/menu.json';
 import huHUDialog from './locales/hu-HU/dialog.json';
 import huHUErrors from './locales/hu-HU/errors.json';
 
+import ruCommon from './locales/ru/common.json';
+import ruMenu from './locales/ru/menu.json';
+import ruDialog from './locales/ru/dialog.json';
+import ruErrors from './locales/ru/errors.json';
+
 export {
   SUPPORTED_LANGUAGES,
   LANGUAGE_STORAGE_KEY,
   type SupportedLanguageCode,
 } from './languages';
 import { LANGUAGE_STORAGE_KEY } from './languages';
+import { setScreenLanguage } from './screenTranslator';
 
 const resources = {
   en: {
@@ -66,7 +72,19 @@ const resources = {
     dialog: huHUDialog,
     errors: huHUErrors,
   },
+  ru: {
+    common: ruCommon,
+    menu: ruMenu,
+    dialog: ruDialog,
+    errors: ruErrors,
+  },
 } as const;
+
+// Languages with a screen dictionary also translate the texts no key covers:
+// hard-coded English and the ECU definition's menus, settings and help.
+const followLanguage = () => void setScreenLanguage(i18n.resolvedLanguage ?? 'en');
+i18n.on('initialized', followLanguage);
+i18n.on('languageChanged', followLanguage);
 
 void i18n
   .use(LanguageDetector)
@@ -74,7 +92,7 @@ void i18n
   .init({
     resources,
     fallbackLng: 'en',
-    supportedLngs: ['en', 'pt-BR', 'hu-HU'],
+    supportedLngs: ['en', 'pt-BR', 'hu-HU', 'ru'],
     load: 'currentOnly',
     defaultNS: 'common',
     ns: ['common', 'menu', 'dialog', 'errors'],

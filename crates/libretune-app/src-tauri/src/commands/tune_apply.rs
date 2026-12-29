@@ -86,6 +86,76 @@ pub fn resolve_scales_for_tune(
     n
 }
 
+/// Fields a HaniCore ECU writes itself: they name the format of its settings
+/// page. The ECU refuses a page with another version's marker, or resets it
+/// at the next start, so they never come from a tune file.
+const FIRMWARE_OWNED: [&str; 3] = ["cfgVersion", "uMagic", "uSchema"];
+
+fn is_hanicore(signature: &str) -> bool {
+    signature.trim_start().starts_with("HaniCore")
+}
+
+/// Make a HaniCore tune saved with another settings layout safe to apply.
+///
+/// Its raw page belongs to the old layout, so only the named settings are
+/// used, without the ECU's own format marker and without tables whose size
+/// changed (those keep the present values). Returns the skipped setting
+/// names; a tune with the same signature, or for another ECU, is untouched.
+pub fn adapt_tune_from_other_layout(def: &EcuDefinition, tune: &mut TuneFile) -> Vec<String> {
+    if !is_hanicore(&def.signature)
+        || !is_hanicore(&tune.signature)
+        || tune.signature.trim() == def.signature.trim()
+        || tune.constants.is_empty()
+    {
+        return Vec::new();
+    }
+    tune.pages.clear();
+    let mut skipped: Vec<String> = Vec::new();
+    tune.constants.retain(|name, value| {
+        if FIRMWARE_OWNED.contains(&name.as_str()) {
+            return false;
+        }
+        let Some(constant) = def.constants.get(name) else {
+            return true; // not in this firmware: ignored later by name
+        };
+        let same_size = match value {
+            TuneValue::Array(a) => a.len() == constant.shape.element_count(),
+            TuneValue::Scalar(_) => constant.shape.element_count() == 1,
+            _ => true,
+        };
+        if !same_size {
+            skipped.push(name.clone());
+        }
+        same_size
+    });
+    skipped.sort();
+    eprintln!(
+        "[INFO] tune from '{}' applied by setting name to '{}'; kept the present values of: {:?}",
+        tune.signature, def.signature, skipped
+    );
+    skipped
+}
+
+/// Put the ECU's own format marker back into pages about to be written to it.
+fn keep_firmware_owned(
+    def: &EcuDefinition,
+    ecu_base: &HashMap<u8, Vec<u8>>,
+    pages: &mut HashMap<u8, Vec<u8>>,
+) {
+    if !is_hanicore(&def.signature) {
+        return;
+    }
+    for constant in FIRMWARE_OWNED.iter().filter_map(|n| def.constants.get(*n)) {
+        let at = constant.offset as usize..constant.offset as usize + constant.size_bytes();
+        if let (Some(from), Some(to)) = (
+            ecu_base.get(&constant.page).and_then(|p| p.get(at.clone())),
+            pages.get_mut(&constant.page).and_then(|p| p.get_mut(at)),
+        ) {
+            to.copy_from_slice(from);
+        }
+    }
+}
+
 /// Build full page images = `ecu_base` + optional complete MSQ page blobs + MSQ constants.
 pub fn materialize_project_pages(
     def: &mut EcuDefinition,
@@ -121,6 +191,7 @@ pub fn materialize_project_pages(
     }
     // Old MSQ / pre-dynamic page images leave veTableRows/Cols at 0 — repair like TS defaults.
     let _ = libretune_core::dynamic_table::patch_invalid_size_scalars(def, &mut pages);
+    keep_firmware_owned(def, ecu_base, &mut pages);
     pages
 }
 
@@ -299,6 +370,73 @@ mod tests {
         flag.bit_options = vec!["false".into(), "true".into()];
         def.constants.insert("flagBits".into(), flag);
         def
+    }
+
+    fn hanicore_def() -> EcuDefinition {
+        let mut def = EcuDefinition {
+            signature: "HaniCore ME75DC NEW".into(),
+            n_pages: 1,
+            page_sizes: vec![8],
+            endianness: libretune_core::ini::Endianness::Big,
+            ..EcuDefinition::default()
+        };
+        for (name, offset, shape) in [
+            ("uSchema", 0u16, Shape::Scalar),
+            ("revLimit", 2, Shape::Scalar),
+            ("knock", 4, Shape::Array1D(2)),
+        ] {
+            let mut c = Constant::new(name, 0, offset, DataType::U16);
+            c.max = 65535.0;
+            c.shape = shape;
+            def.constants.insert(name.into(), c);
+        }
+        def
+    }
+
+    /// A 1.2.2 tune opened with the 1.3 definition: the old raw page and the
+    /// old marker made the ECU refuse the page or reset settings.
+    #[test]
+    fn hanicore_tune_from_another_layout_applies_by_name() {
+        let mut def = hanicore_def();
+        let ecu_base = HashMap::from([(0u8, vec![0x46, 0x23, 0, 1, 0, 7, 0, 8])]);
+        let mut old = TuneFile::new("HaniCore ME75DC OLD");
+        old.pages.insert(0, vec![0x64, 0xB9, 9, 9, 9, 9, 9, 9]);
+        old.constants
+            .insert("uSchema".into(), TuneValue::Scalar(25785.0));
+        old.constants
+            .insert("revLimit".into(), TuneValue::Scalar(6500.0));
+        old.constants
+            .insert("knock".into(), TuneValue::Array(vec![1.0, 2.0, 3.0]));
+
+        let skipped = adapt_tune_from_other_layout(&def, &mut old);
+        assert_eq!(skipped, ["knock"]);
+        let pages = materialize_project_pages(&mut def, &old, &ecu_base);
+        assert_eq!(pages[&0], [0x46, 0x23, 0x19, 0x64, 0, 7, 0, 8]);
+    }
+
+    #[test]
+    fn hanicore_tune_with_the_same_layout_keeps_its_page_but_not_the_marker() {
+        let mut def = hanicore_def();
+        let ecu_base = HashMap::from([(0u8, vec![0x46, 0x23, 0, 1, 0, 7, 0, 8])]);
+        let mut tune = TuneFile::new("HaniCore ME75DC NEW");
+        tune.pages.insert(0, vec![0, 0, 0x19, 0x64, 0, 5, 0, 6]);
+        tune.constants
+            .insert("revLimit".into(), TuneValue::Scalar(1.0));
+        assert!(adapt_tune_from_other_layout(&def, &mut tune).is_empty());
+        let pages = materialize_project_pages(&mut def, &tune, &ecu_base);
+        assert_eq!(pages[&0], [0x46, 0x23, 0x19, 0x64, 0, 5, 0, 6]);
+    }
+
+    #[test]
+    fn tunes_of_other_ecus_are_untouched() {
+        let mut def = hanicore_def();
+        def.signature = "speeduino 202501".into();
+        let mut tune = TuneFile::new("speeduino 202402");
+        tune.pages.insert(0, vec![1; 8]);
+        tune.constants
+            .insert("uSchema".into(), TuneValue::Scalar(3.0));
+        assert!(adapt_tune_from_other_layout(&def, &mut tune).is_empty());
+        assert_eq!((tune.pages.len(), tune.constants.len()), (1, 1));
     }
 
     #[test]

@@ -2,6 +2,7 @@ import React, { useState, useCallback, useRef, useMemo, MouseEvent, useEffect } 
 import { invoke } from '@tauri-apps/api/core';
 import { SidebarNode } from './TunerLayout';
 import { resolveNodeIcon } from '../../utils/nodeIcons';
+import { matchesShown } from '../../i18n/screenTranslator';
 import './Sidebar.css';
 
 interface SidebarProps {
@@ -25,14 +26,12 @@ function filterTree(nodes: SidebarNode[], query: string, searchIndex?: Record<st
   const lowerQuery = query.toLowerCase();
   
   return nodes.reduce<SidebarNode[]>((acc, node) => {
-    const labelMatches = node.label.toLowerCase().includes(lowerQuery);
+    const labelMatches = matchesShown(node.label, lowerQuery);
     const idMatches = node.id.toLowerCase().includes(lowerQuery);
     
     // Deep search: check if any indexed content for this node matches
     const indexedTerms = searchIndex?.[node.id] || [];
-    const contentMatches = indexedTerms.some(term => 
-      term.toLowerCase().includes(lowerQuery)
-    );
+    const contentMatches = indexedTerms.some(term => matchesShown(term, lowerQuery));
     
     if (node.children && node.children.length > 0) {
       const filteredChildren = filterTree(node.children, query, searchIndex);

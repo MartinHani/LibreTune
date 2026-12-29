@@ -127,6 +127,9 @@ pub async fn use_project_tune(
     } else {
         return Err("Project tune file not found".to_string());
     };
+    if let Some(def) = state.definition.lock().await.as_ref() {
+        crate::commands::tune_apply::adapt_tune_from_other_layout(def, &mut project_msq);
+    }
     project_msq.signature = ini_signature.clone();
 
     // Safe pages = ECU base (from mismatch snapshot) + MSQ constants / full pageData.

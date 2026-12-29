@@ -28,12 +28,30 @@ pub fn refresh_inc_table_paths(
     }
 }
 
-/// Build a numeric evaluation context from tune scalar/bool/bits constants.
-pub fn numeric_context_from_tune(tune: Option<&TuneFile>) -> HashMap<String, f64> {
-    numeric_context_from_tune_def(tune, None)
+/// Numbers for evaluating INI display strings (table axis labels, front page):
+/// the ECU's own values when connected (tune cache) with the tune file on top,
+/// bitfields given as their option INDEX. Without the definition a bitfield
+/// saved as its label ("Cylinder filling (%)") is dropped and reads as 0 - the
+/// ignition table's load axis then said "Pressure sensor (kPa)" (HaniCore
+/// owner, 2026-12-10). Lock order as realtime_stream: definition, cache, tune.
+pub async fn numeric_context_with_def(state: &AppState) -> HashMap<String, f64> {
+    let def = state.definition.lock().await;
+    let cache = state.tune_cache.lock().await;
+    let tune = state.current_tune.lock().await;
+    let mut ctx = match def.as_ref() {
+        Some(d) => crate::commands::constant_values::collect_scalar_constant_values(
+            d,
+            tune.as_ref(),
+            cache.as_ref(),
+        ),
+        None => HashMap::new(),
+    };
+    ctx.extend(numeric_context_from_tune_def(tune.as_ref(), def.as_ref()));
+    ctx
 }
 
-/// Like [`numeric_context_from_tune`], resolving quoted bitfield labels to indices.
+/// Build a numeric evaluation context from tune scalar/bool/bits constants,
+/// resolving quoted bitfield labels to indices when `def` is given.
 pub fn numeric_context_from_tune_def(
     tune: Option<&TuneFile>,
     def: Option<&EcuDefinition>,
@@ -367,7 +385,7 @@ mod numeric_context_tests {
             TuneValue::String("Throttle 1".into()),
         );
 
-        assert!(super::numeric_context_from_tune(Some(&tune))
+        assert!(super::numeric_context_from_tune_def(Some(&tune), None)
             .get("etbFunctions1")
             .is_none());
         assert_eq!(

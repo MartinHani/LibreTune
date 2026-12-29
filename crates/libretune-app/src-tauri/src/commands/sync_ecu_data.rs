@@ -222,7 +222,7 @@ pub async fn sync_ecu_data(
     // Project side for compare/write must be ECU base + MSQ constants — never the
     // zero-padded cache from Load Tune (that would look like hundreds of fake diffs
     // and corrupt the ECU if written).
-    let project_msq = {
+    let mut project_msq = {
         let project_guard = state.current_project.lock().await;
         project_guard.as_ref().and_then(|project| {
             let path = project.current_tune_path();
@@ -236,7 +236,8 @@ pub async fn sync_ecu_data(
 
     let project_pages = {
         let mut def_guard = state.definition.lock().await;
-        if let (Some(def), Some(msq)) = (def_guard.as_mut(), project_msq.as_ref()) {
+        if let (Some(def), Some(msq)) = (def_guard.as_mut(), project_msq.as_mut()) {
+            crate::commands::tune_apply::adapt_tune_from_other_layout(def, msq);
             materialize_project_pages(def, msq, &ecu_tune.pages)
         } else if !was_modified {
             // A project with no saved tune and no edits (one the connect
